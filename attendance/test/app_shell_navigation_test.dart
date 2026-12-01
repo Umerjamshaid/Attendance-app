@@ -17,6 +17,7 @@ import 'package:attendance/services/attendance_service.dart';
 import 'package:attendance/services/employees_service.dart';
 import 'package:attendance/services/preview_company_backend.dart';
 import 'package:attendance/widgets/bottom_nav.dart';
+import 'package:attendance/widgets/in_app_notification.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -360,7 +361,10 @@ class _Fixture {
         child: MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(disableAnimations: reducedMotion),
-          child: child!,
+          child: InAppNotificationHost(
+            scopeKey: auth.officeScopeKey,
+            child: child!,
+          ),
         ),
       ),
       home: const AppShell(),
