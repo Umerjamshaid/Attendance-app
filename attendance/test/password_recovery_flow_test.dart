@@ -84,6 +84,31 @@ void main() {
     (widget) => widget is TextField && widget.decoration?.labelText == label,
   );
 
+  testWidgets('successful reset request opens the correct code form', (
+    tester,
+  ) async {
+    final backend = await mount(tester);
+    await tester.tap(find.text('Forgot password?'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field('Work email'), 'employee@example.invalid');
+    await tester.tap(find.text('Send recovery email'));
+    backend.emailRequest.complete();
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(field('Work email')).controller!.text,
+      'employee@example.invalid',
+    );
+    await tester.enterText(field('Code from email'), '123456');
+    await tester.ensureVisible(find.text('Verify code'));
+    await tester.tap(find.text('Verify code'));
+    await tester.pumpAndSettle();
+    expect(backend.codeRequest, (
+      'employee@example.invalid',
+      '123456',
+      CompanyEmailCode.recovery,
+    ));
+  });
+
   test('only the registered app auth callback is accepted', () {
     for (final valid in [
       'workcheck://auth/callback?code=test',

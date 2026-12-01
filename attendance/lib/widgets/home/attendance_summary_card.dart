@@ -112,7 +112,7 @@ class _Metric extends StatelessWidget {
               child: Text(
                 text,
                 key: ValueKey(text),
-                style: AppTypography.inter(
+                style: AppTypography.style(
                   fontSize: 24,
                   height: 1.2,
                   fontWeight: FontWeight.w600,

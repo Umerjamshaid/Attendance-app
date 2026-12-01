@@ -5,10 +5,16 @@ import '../../services/company_backend.dart';
 import '../profile/settings_layout.dart';
 
 class EmailCodeScreen extends StatefulWidget {
-  const EmailCodeScreen({super.key, required this.backend, this.email = ''});
+  const EmailCodeScreen({
+    super.key,
+    required this.backend,
+    this.email = '',
+    this.initialType = CompanyEmailCode.invitation,
+  });
 
   final CompanyBackend backend;
   final String email;
+  final CompanyEmailCode initialType;
 
   @override
   State<EmailCodeScreen> createState() => _EmailCodeScreenState();
@@ -18,7 +24,7 @@ class _EmailCodeScreenState extends State<EmailCodeScreen> {
   final _form = GlobalKey<FormState>();
   late final _email = TextEditingController(text: widget.email.trim());
   final _code = TextEditingController();
-  CompanyEmailCode _type = CompanyEmailCode.invitation;
+  late CompanyEmailCode _type = widget.initialType;
   bool _verifying = false;
   String? _error;
 
@@ -65,6 +71,12 @@ class _EmailCodeScreenState extends State<EmailCodeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Text(
+              _type == CompanyEmailCode.recovery
+                  ? 'Open the link in your recovery email, or enter its one-time code here to set a new password.'
+                  : 'Use the one-time code from your invitation email instead of opening its link. This is not an office join code.',
+            ),
+            const SizedBox(height: 16),
             DropdownButtonFormField<CompanyEmailCode>(
               initialValue: _type,
               decoration: const InputDecoration(labelText: 'Email type'),
@@ -98,9 +110,8 @@ class _EmailCodeScreenState extends State<EmailCodeScreen> {
               ),
               onChanged: _clearError,
               validator: (value) =>
-                  RegExp(
-                    r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-                  ).hasMatch(value?.trim() ?? '')
+                  RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                      .hasMatch(value?.trim() ?? '')
                   ? null
                   : 'Enter your work email.',
             ),

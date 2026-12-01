@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:portal_labs/portal_labs.dart' as portal;
 
+import '../../config/ui_tokens.dart';
 import '../../services/invite_email_activity.dart';
 
 /// Shows confirmed device activity without claiming to know the server quota.
@@ -66,6 +67,7 @@ class _InviteEmailMeterState extends State<InviteEmailMeter> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final digits = theme.textTheme.headlineLarge!.copyWith(
+      fontFamily: AppTypography.metricFamily,
       color: colors.onSurface,
       fontWeight: FontWeight.w700,
       fontFeatures: const [FontFeature.tabularFigures()],
@@ -160,6 +162,7 @@ class _InviteEmailMeterState extends State<InviteEmailMeter> {
               const ValueKey('invite-send-count'),
               '${sends.length}',
               theme.textTheme.titleMedium!.copyWith(
+                fontFamily: AppTypography.metricFamily,
                 color: colors.primary,
                 fontWeight: FontWeight.w700,
                 fontFeatures: const [FontFeature.tabularFigures()],

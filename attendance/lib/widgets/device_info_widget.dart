@@ -44,7 +44,7 @@ class DeviceInfoWidget extends StatelessWidget {
                     label!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTypography.inter(
+                    style: AppTypography.style(
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
                       color: WC.muted,
@@ -56,7 +56,7 @@ class DeviceInfoWidget extends StatelessWidget {
                   displayDevice,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTypography.inter(
+                  style: AppTypography.style(
                     fontSize: compact ? 11 : 12,
                     fontWeight: FontWeight.w700,
                     color: const Color(0xFF1B1D1F),

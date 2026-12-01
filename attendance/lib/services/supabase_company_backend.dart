@@ -166,9 +166,14 @@ class SupabaseCompanyBackend extends CompanyBackend {
   Stream<void> get authChanges => client.auth.onAuthStateChange.asyncMap((
     event,
   ) async {
+    final recovered = event.session;
+    final current = client.auth.currentSession;
     if (event.event == AuthChangeEvent.passwordRecovery &&
-        event.session?.accessToken == client.auth.currentSession?.accessToken) {
-      await _session.setRecovery(event.session);
+        recovered != null && current != null &&
+        (identical(recovered, current) ||
+          (_OfficeSession._sessionId(recovered) != null &&
+           _OfficeSession._sessionId(recovered) == _OfficeSession._sessionId(current)))) {
+      await _session.setRecovery(current);
     }
     if (event.event == AuthChangeEvent.signedOut &&
         client.auth.currentSession == null) {
@@ -218,6 +223,16 @@ class SupabaseCompanyBackend extends CompanyBackend {
       }
       if (error.code == 'invalid_credentials') {
         throw const CompanyException('Email or password is incorrect.');
+      }
+      if (error.code == 'over_email_send_rate_limit' ||
+          error.code == 'over_request_rate_limit') {
+        throw const CompanyException('Too many requests. Wait before requesting another email.');
+      }
+      if (error.code == 'same_password') {
+        throw const CompanyException('Choose a password different from your current one.');
+      }
+      if (error.code == 'weak_password') {
+        throw const CompanyException('Choose a stronger password you have not used elsewhere.');
       }
       throw const CompanyException(
         'Account request failed. Check your details and try again.',
@@ -322,7 +337,11 @@ class SupabaseCompanyBackend extends CompanyBackend {
   });
   @override
   Future<Employee> signIn(String email, String password) => _guard(() async {
-    await client.auth.signInWithPassword(email: email, password: password);
+    // Start authentication immediately; avoid flashing the busy state on fast connections.
+    await Future.wait<void>([
+      client.auth.signInWithPassword(email: email, password: password).then<void>((_) {}),
+      Future<void>.delayed(const Duration(milliseconds: 350)),
+    ]);
     try {
       final employee = await _current();
       return employee;

@@ -293,7 +293,7 @@ class _FeedStatus extends StatelessWidget {
               child: Text(
                 title,
                 textAlign: TextAlign.center,
-                style: AppTypography.inter(
+                style: AppTypography.style(
                   fontSize: 18,
                   height: 1.3,
                   fontWeight: FontWeight.w600,

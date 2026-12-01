@@ -17,7 +17,7 @@ class AttendanceGroupCard extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(8, 24, 8, 12),
           child: Text(
             group.date.toUpperCase(),
-            style: AppTypography.inter(
+            style: AppTypography.style(
               color: const Color(0xFF555555),
               fontSize: 11,
               fontWeight: FontWeight.w900,
@@ -85,7 +85,7 @@ class CompactAttendanceCard extends StatelessWidget {
               children: [
                 Text(
                   record.isPresent ? 'Present' : 'Absent',
-                  style: AppTypography.inter(
+                  style: AppTypography.style(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
                     color: const Color(0xFF1B1D1F),
@@ -94,7 +94,7 @@ class CompactAttendanceCard extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   record.device.isNotEmpty ? record.device : 'Mobile App',
-                  style: AppTypography.inter(
+                  style: AppTypography.style(
                     fontSize: 12,
                     color: const Color(0xFF999999),
                     fontWeight: FontWeight.w500,
@@ -108,7 +108,7 @@ class CompactAttendanceCard extends StatelessWidget {
             children: [
               Text(
                 time,
-                style: AppTypography.inter(
+                style: AppTypography.style(
                   fontSize: 15,
                   fontWeight: FontWeight.w900,
                   color: const Color(0xFF1B1D1F),
@@ -117,7 +117,7 @@ class CompactAttendanceCard extends StatelessWidget {
               const SizedBox(height: 3),
               Text(
                 'VERIFIED',
-                style: AppTypography.inter(
+                style: AppTypography.style(
                   fontSize: 9,
                   color: WC.present,
                   fontWeight: FontWeight.w900,

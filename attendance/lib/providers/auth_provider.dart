@@ -44,7 +44,7 @@ class AuthProvider extends ChangeNotifier {
         onError: (Object error, StackTrace stack) {
           if (_backend != backend || _currentUser != null) return;
           _authLinkError =
-              'Could not open the sign-in link. Try the newest email on this phone or use its code.';
+              'Could not open the sign-in link. If your email includes a one-time code, choose Use email code. Request a new email only if the link or code has expired.';
           notifyListeners();
         },
       );

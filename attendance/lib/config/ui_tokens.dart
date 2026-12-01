@@ -13,7 +13,11 @@ abstract final class AppLayout {
 
 /// Bundled UI typography, with separate tabular-number styles retained in data UI.
 abstract final class AppTypography {
-  static const fontFamily = 'Inter';
+  static const fontFamily = 'Google Sans';
+  static const metricFamily = 'Inter';
+  static const codeFamily = 'Google Sans Code';
+  static const expressiveFamily = 'Unbounded';
+  static const signatureFamily = 'Nanum Pen Script';
   static const heading = TextStyle(
     fontFamily: fontFamily,
     fontSize: 32,
@@ -32,26 +36,26 @@ abstract final class AppTypography {
     fontFamily: fontFamily,
     fontSize: 16,
     fontWeight: FontWeight.w400,
-    height: 1.25,
+    height: 22 / 16,
     letterSpacing: 0,
   );
   static const label = TextStyle(
     fontFamily: fontFamily,
     fontSize: 14,
     fontWeight: FontWeight.w500,
-    height: 1.25,
+    height: 18 / 14,
     letterSpacing: 0,
   );
   static const caption = TextStyle(
     fontFamily: fontFamily,
     fontSize: 12,
     fontWeight: FontWeight.w400,
-    height: 1.25,
+    height: 16 / 12,
     letterSpacing: 0,
   );
 
-  /// Offline Inter styles for existing data widgets and explicit numeric features.
-  static TextStyle inter({
+  /// Text that requests tabular figures keeps the stable Inter data face.
+  static TextStyle style({
     TextStyle? textStyle,
     double? fontSize,
     FontWeight? fontWeight,
@@ -60,7 +64,10 @@ abstract final class AppTypography {
     List<FontFeature>? fontFeatures,
     double? letterSpacing,
   }) => (textStyle ?? const TextStyle()).copyWith(
-    fontFamily: fontFamily,
+    fontFamily:
+        fontFeatures?.contains(const FontFeature.tabularFigures()) == true
+        ? metricFamily
+        : fontFamily,
     fontSize: fontSize,
     fontWeight: fontWeight,
     height: height,
@@ -69,7 +76,8 @@ abstract final class AppTypography {
     letterSpacing: letterSpacing ?? 0,
   );
 
-  // Type scale adapted from Block Buzz's shared/theme/text_theme.dart (Apache-2.0).
+  // Originally adapted from Block Buzz's shared/theme/text_theme.dart (Apache-2.0).
+  // Keep Attendance's compact navigation sizes alongside the Material body roles.
   static const textTheme = TextTheme(
     displayLarge: TextStyle(
       fontFamily: fontFamily,
@@ -112,9 +120,9 @@ abstract final class AppTypography {
     ),
     titleLarge: TextStyle(
       fontFamily: fontFamily,
-      fontSize: 24,
-      fontWeight: FontWeight.w400,
-      height: 1.25,
+      fontSize: 22,
+      fontWeight: FontWeight.w600,
+      height: 28 / 22,
       letterSpacing: 0,
     ),
     titleMedium: TextStyle(
@@ -147,22 +155,22 @@ abstract final class AppTypography {
     ),
     labelSmall: TextStyle(
       fontFamily: fontFamily,
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: FontWeight.w500,
-      height: 1.2,
+      height: 16 / 12,
       letterSpacing: 0,
     ),
     bodyLarge: body,
     bodyMedium: TextStyle(
       fontFamily: fontFamily,
       fontSize: 14,
-      height: 1.3,
+      height: 20 / 14,
       letterSpacing: 0,
     ),
     bodySmall: TextStyle(
       fontFamily: fontFamily,
-      fontSize: 14,
-      height: 1.25,
+      fontSize: 13,
+      height: 18 / 13,
       letterSpacing: 0,
     ),
   );
@@ -177,6 +185,24 @@ abstract final class AppTypography {
       primaryTextTheme: theme.primaryTextTheme.apply(
         fontFamily: family,
         letterSpacingFactor: 0,
+      ),
+    );
+  }
+
+  /// A quieter base with expressive headings for focused utility sheets.
+  static ThemeData expressiveThemeOf(BuildContext context) {
+    final theme = themeOf(context);
+    return theme.copyWith(
+      textTheme: theme.textTheme.copyWith(
+        titleLarge: theme.textTheme.titleLarge?.copyWith(
+          fontFamily: expressiveFamily,
+          fontSize: 19,
+          fontWeight: FontWeight.w600,
+        ),
+        labelMedium: theme.textTheme.labelMedium?.copyWith(
+          fontFamily: expressiveFamily,
+          fontSize: 12,
+        ),
       ),
     );
   }

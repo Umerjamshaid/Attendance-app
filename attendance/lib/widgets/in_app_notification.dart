@@ -32,7 +32,7 @@ class InAppNotification {
   }
 }
 
-/// A route-owned queue, below modal routes and separate from top-edge toasts.
+/// An office-scoped queue hosted above the navigator, separate from toasts.
 class InAppNotificationHost extends StatefulWidget {
   const InAppNotificationHost({super.key, required this.child, this.scopeKey});
 
@@ -79,9 +79,7 @@ class _InAppNotificationHostState extends State<InAppNotificationHost>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final visible =
-        (ModalRoute.isCurrentOf(context) ?? true) &&
-        MediaQuery.viewInsetsOf(context).bottom == 0;
+    final visible = ModalRoute.isCurrentOf(context) ?? true;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final accessible = MediaQuery.accessibleNavigationOf(context);
     if ((_visible, _reduceMotion, _accessible) ==
@@ -178,7 +176,10 @@ class _InAppNotificationHostState extends State<InAppNotificationHost>
             Positioned(
               left: 16,
               right: 16,
-              bottom: MediaQuery.paddingOf(context).bottom + 8,
+              bottom:
+                  MediaQuery.paddingOf(context).bottom +
+                  MediaQuery.viewInsetsOf(context).bottom +
+                  8,
               child: Align(
                 alignment: Alignment.bottomCenter,
                 child: ConstrainedBox(
@@ -296,8 +297,16 @@ class _NotificationCard extends StatelessWidget {
               ),
               IconButton(
                 onPressed: onDismiss,
-                tooltip: 'Dismiss notification',
-                icon: const Icon(AppIcons.x, size: 20),
+                tooltip: Overlay.maybeOf(context) == null
+                    ? null
+                    : 'Dismiss notification',
+                icon: Icon(
+                  AppIcons.x,
+                  size: 20,
+                  semanticLabel: Overlay.maybeOf(context) == null
+                      ? 'Dismiss notification'
+                      : null,
+                ),
               ),
             ],
           ),

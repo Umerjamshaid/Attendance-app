@@ -56,7 +56,7 @@ class AttendanceProgressRing extends StatelessWidget {
                     children: [
                       Text(
                         available ? '${(value * 100).round()}%' : '\u2014',
-                        style: AppTypography.inter(
+                        style: AppTypography.style(
                           fontSize: 24,
                           height: 1.2,
                           fontWeight: FontWeight.w600,
@@ -67,9 +67,8 @@ class AttendanceProgressRing extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         available ? label : status,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
+                        style: Theme.of(context).textTheme.labelSmall
+                            ?.copyWith(color: colors.onSurfaceVariant),
                       ),
                     ],
                   ),

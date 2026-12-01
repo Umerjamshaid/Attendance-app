@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../config/app_icons.dart';
 import '../config/ui_tokens.dart';
 import '../providers/attendance_history_provider.dart';
@@ -29,7 +30,9 @@ class CheckInSummary extends StatelessWidget {
                 value: unknown ? null : history.presentThisMonthCount,
                 label: 'Days this month',
               );
-              return Column(children: [gauge, const SizedBox(height: 12), days]);
+              return Column(
+                children: [gauge, const SizedBox(height: 12), days],
+              );
             },
           ),
         ),
@@ -88,7 +91,7 @@ class _ActivityMetric extends StatelessWidget {
             Flexible(
               child: Text(
                 value == null ? '\u2014' : '$value',
-                style: AppTypography.inter(
+                style: AppTypography.style(
                   textStyle: Theme.of(context).textTheme.headlineSmall,
                   fontWeight: FontWeight.w600,
                   fontFeatures: const [FontFeature.tabularFigures()],
@@ -101,9 +104,8 @@ class _ActivityMetric extends StatelessWidget {
         Text(
           label,
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
       ],
     ),

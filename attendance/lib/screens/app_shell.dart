@@ -191,33 +191,30 @@ class AppShellState extends State<AppShell> {
       body: SafeArea(
         top: false,
         bottom: false,
-        child: InAppNotificationHost(
-          scopeKey: authProvider.officeScopeKey,
-          child: _LiveCheckInBanners(
-            activity: context.select(
-              (AdminActivityProvider? provider) => provider,
-            ),
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: PageView(
-                    key: const PageStorageKey('main-pages'),
-                    controller: _pageController,
-                    physics: MediaQuery.disableAnimationsOf(context)
-                        ? const PageScrollPhysics()
-                        : const _NavigationPagePhysics(),
-                    onPageChanged: _selectTab,
-                    children: pages,
-                  ),
+        child: _LiveCheckInBanners(
+          activity: context.select(
+            (AdminActivityProvider? provider) => provider,
+          ),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: PageView(
+                  key: const PageStorageKey('main-pages'),
+                  controller: _pageController,
+                  physics: MediaQuery.disableAnimationsOf(context)
+                      ? const PageScrollPhysics()
+                      : const _NavigationPagePhysics(),
+                  onPageChanged: _selectTab,
+                  children: pages,
                 ),
-                const Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: NavigationFooterBackdrop(),
-                ),
-              ],
-            ),
+              ),
+              const Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: NavigationFooterBackdrop(),
+              ),
+            ],
           ),
         ),
       ),

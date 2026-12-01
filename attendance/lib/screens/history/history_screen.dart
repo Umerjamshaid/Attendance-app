@@ -1,5 +1,6 @@
 import 'package:attendance/config/ui_tokens.dart';
 import 'package:attendance/config/app_icons.dart';
+
 import 'dart:math' as math;
 
 import 'package:attendance/config/app_theme.dart';
@@ -8,6 +9,7 @@ import 'package:attendance/providers/attendance_history_provider.dart';
 import 'package:attendance/providers/auth_provider.dart';
 import 'package:attendance/widgets/user-profile/profile_section_card.dart';
 import 'package:attendance/widgets/demo_mode_notice.dart';
+import 'package:attendance/widgets/history/check_in_replay.dart';
 import 'package:attendance/widgets/history/history_subgroups.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -116,7 +118,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
           itemBuilder: (context, record) =>
               _AttendanceRecordRow(record: record),
           leadingSlivers: [
-            _buildSliverAppBar(),
+            _buildSliverAppBar(
+              !historyProvider.isLoading &&
+                      historyProvider.error == null &&
+                      historyProvider.records.isNotEmpty
+                  ? () => showCheckInReplay(context, historyProvider.records)
+                  : null,
+            ),
             if (historyProvider.isDemoMode)
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(
@@ -181,7 +189,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  Widget _buildSliverAppBar() {
+  Widget _buildSliverAppBar(VoidCallback? openReplay) {
     return SliverAppBar(
       pinned: true,
       automaticallyImplyLeading: false,
@@ -193,6 +201,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
         'History',
         style: ProfileUi.body(context, weight: FontWeight.w600),
       ),
+      actions: [
+        if (openReplay != null)
+          IconButton(
+            tooltip: 'Check-in replay',
+            onPressed: openReplay,
+            icon: const Icon(AppIcons.history, size: AppLayout.compactIconSize),
+          ),
+      ],
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(1),
         child: ValueListenableBuilder<bool>(
@@ -353,7 +369,7 @@ class _Fact extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               value ?? '—',
-              style: AppTypography.inter(
+              style: AppTypography.style(
                 fontSize: 20,
                 height: 1.2,
                 fontWeight: FontWeight.w600,
@@ -394,7 +410,7 @@ class _Count extends StatelessWidget {
 
   const _Count({required this.value, required this.label, required this.color});
 
-  TextStyle _numberStyle(BuildContext context) => AppTypography.inter(
+  TextStyle _numberStyle(BuildContext context) => AppTypography.style(
     fontSize: 24,
     height: 1.2,
     fontWeight: FontWeight.w600,
@@ -497,7 +513,7 @@ class _MonthRing extends StatelessWidget {
                   children: [
                     Text(
                       isLoading ? '—' : '${(value * 100).round()}%',
-                      style: AppTypography.inter(
+                      style: AppTypography.style(
                         fontSize: 18,
                         height: 1.2,
                         fontWeight: FontWeight.w600,
@@ -507,9 +523,8 @@ class _MonthRing extends StatelessWidget {
                     ),
                     Text(
                       'This month',
-                      style: ProfileUi.caption(
-                        context,
-                      ).copyWith(fontSize: 10.5),
+                      style: ProfileUi.caption(context)
+                          .copyWith(fontSize: 10.5),
                     ),
                   ],
                 ),
@@ -588,7 +603,7 @@ class _AttendanceRecordRow extends StatelessWidget {
             const SizedBox(width: 12),
             Text(
               timeStr,
-              style: AppTypography.inter(
+              style: AppTypography.style(
                 fontSize: 14,
                 height: 1.2,
                 fontWeight: FontWeight.w600,
@@ -645,7 +660,7 @@ class _EmptyState extends StatelessWidget {
             child: Text(
               title,
               textAlign: TextAlign.center,
-              style: AppTypography.inter(
+              style: AppTypography.style(
                 fontSize: 18,
                 height: 1.3,
                 fontWeight: FontWeight.w600,
@@ -675,7 +690,7 @@ class _EmptyState extends StatelessWidget {
                 minimumSize: const Size(0, 44),
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 shape: const StadiumBorder(),
-                textStyle: AppTypography.inter(
+                textStyle: AppTypography.style(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                 ),

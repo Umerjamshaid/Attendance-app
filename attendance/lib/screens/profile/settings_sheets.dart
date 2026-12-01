@@ -11,6 +11,7 @@ import '../../config/app_icons.dart';
 import '../../config/app_info.dart';
 import '../../config/ui_tokens.dart';
 import '../../services/network_status.dart';
+import '../../services/support_email.dart';
 import '../../widgets/app_identity_footer.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/user-profile/profile_section_card.dart';
@@ -354,18 +355,32 @@ class _SheetIcon extends StatelessWidget {
   }
 }
 
-class _ContactActions extends StatelessWidget {
+class _ContactActions extends StatefulWidget {
   const _ContactActions();
+
+  @override
+  State<_ContactActions> createState() => _ContactActionsState();
+}
+
+class _ContactActionsState extends State<_ContactActions> {
+  bool _opening = false;
+
+  Future<void> _email() async {
+    setState(() => _opening = true);
+    final opened = await openSupportEmail();
+    if (!mounted) return;
+    setState(() => _opening = false);
+    if (!opened) {
+      _feedback(context, 'Could not open email. Copy ${AppInfo.supportEmail}.');
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       FilledButton.icon(
-        onPressed: () => _openLink(
-          context,
-          Uri(scheme: 'mailto', path: AppInfo.supportEmail),
-        ),
+        onPressed: _opening ? null : _email,
         icon: const Icon(AppIcons.mail, size: 20),
         label: const Text('Email Umer'),
       ),
@@ -399,15 +414,10 @@ Future<void> _openLink(BuildContext context, Uri uri) async {
   try {
     if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
   } catch (_) {
-    // A browser or email client may not be installed.
+    // A browser may not be installed.
   }
   if (!context.mounted) return;
-  _feedback(
-    context,
-    uri.scheme == 'mailto'
-        ? 'Could not open an email app. Copy the address instead.'
-        : 'Could not open GitHub.',
-  );
+  _feedback(context, 'Could not open GitHub.');
 }
 
 void _feedback(BuildContext context, String message) =>

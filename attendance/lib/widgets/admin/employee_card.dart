@@ -171,7 +171,7 @@ class EmployeeCard extends StatelessWidget {
                             Center(
                               child: Text(
                                 _initials(employee.name),
-                                style: AppTypography.inter(
+                                style: AppTypography.style(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
                                   color: context.colors.onPrimaryContainer,
@@ -296,7 +296,7 @@ class _StatusPill extends StatelessWidget {
         checkInLog
             ? (isPresent ? 'Checked in' : 'Not yet')
             : (isPresent ? 'Present' : 'Absent'),
-        style: AppTypography.inter(
+        style: AppTypography.style(
           fontSize: 11,
           height: 1.2,
           fontWeight: FontWeight.w600,
@@ -357,7 +357,7 @@ class _EmployeeDetailsSheet extends StatelessWidget {
                   ),
                   child: Text(
                     initials,
-                    style: AppTypography.inter(
+                    style: AppTypography.style(
                       fontSize: 18,
                       fontWeight: FontWeight.w600,
                       color: context.colors.onPrimaryContainer,
@@ -375,7 +375,7 @@ class _EmployeeDetailsSheet extends StatelessWidget {
                           name,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTypography.inter(
+                          style: AppTypography.style(
                             fontSize: 20,
                             height: 1.25,
                             fontWeight: FontWeight.w600,
@@ -477,7 +477,7 @@ class _DetailRow extends StatelessWidget {
             Expanded(child: Text(label, style: ProfileUi.body(context))),
             Text(
               value,
-              style: AppTypography.inter(
+              style: AppTypography.style(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
                 color: context.colors.onSurface,

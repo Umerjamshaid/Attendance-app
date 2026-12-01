@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:attendance/config/app_icons.dart';
 import 'package:attendance/config/app_theme.dart';
+import 'package:attendance/config/ui_tokens.dart';
 import 'package:attendance/models/employees_model.dart';
 import 'package:attendance/providers/profile_provider.dart';
 import 'package:attendance/services/company_backend.dart';
@@ -96,6 +97,9 @@ void main() {
   testWidgets(
     'signature refresh clears Retry and outgoing banner errors are ignored',
     (tester) async {
+      tester.view.devicePixelRatio = 2.5;
+      tester.view.physicalSize = const Size(900, 1800);
+      addTearDown(tester.view.reset);
       final directory = (await tester.runAsync(
         () => Directory.systemTemp.createTemp('attendance-banner-race-'),
       ))!;
@@ -167,10 +171,15 @@ void main() {
             2,
       );
       final bannerFinder = find.byWidgetPredicate(
-        (widget) =>
-            widget is Image &&
-            widget.image is ResizeImage &&
-            (widget.image as ResizeImage).width == 1080,
+        (widget) => switch (widget) {
+          Image(
+            image: ResizeImage(
+              imageProvider: CachedNetworkImageProvider(:final cacheKey),
+            ),
+          ) =>
+            cacheKey?.contains('/banner-') == true,
+          _ => false,
+        },
       );
       final avatarFinder = find.byWidgetPredicate(
         (widget) =>
@@ -187,6 +196,11 @@ void main() {
       final firstElement = tester.element(bannerFinder);
       final avatarElement = tester.element(avatarFinder);
       final firstImage = tester.widget<Image>(bannerFinder);
+      final displayedWidth = tester.getSize(bannerFinder).width;
+      expect(
+        (firstImage.image as ResizeImage).width,
+        (displayedWidth * 2.5).ceil(),
+      );
       firstImage.errorBuilder!(
         firstElement,
         StateError('Initial failure'),
@@ -311,16 +325,14 @@ void main() {
     });
   }
 
-  testWidgets('profile font does not change shared Home and History type', (
-    tester,
-  ) async {
+  testWidgets('profile shares the app text face', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.theme,
         home: Builder(
           builder: (context) {
             final normal = ProfileUi.body(context, weight: FontWeight.w600);
-            expect(normal.fontFamily, startsWith('Inter'));
+            expect(normal.fontFamily, AppTypography.fontFamily);
             expect(normal.height, 1.25);
             return Theme(
               data: ProfileUi.themeOf(context),
@@ -343,11 +355,12 @@ void main() {
   });
 
   test('attendance counter digits keep equal advance widths', () {
-    final style = GoogleFonts.inter(
+    final style = AppTypography.style(
       fontSize: 24,
       fontWeight: FontWeight.w600,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
+    expect(style.fontFamily, AppTypography.metricFamily);
     double width(String text) {
       final painter = TextPainter(
         text: TextSpan(text: text, style: style),

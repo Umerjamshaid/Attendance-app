@@ -88,7 +88,7 @@ class _Metric extends StatelessWidget {
   final String label;
   final Color color;
 
-  TextStyle _numberStyle(BuildContext context) => AppTypography.inter(
+  TextStyle _numberStyle(BuildContext context) => AppTypography.style(
     fontSize: 24,
     height: 1.2,
     fontWeight: FontWeight.w600,

@@ -18,6 +18,7 @@ import '../../widgets/app_identity_footer.dart';
 import '../../widgets/error_shake.dart';
 import '../profile/account_edit_screen.dart';
 import 'email_code_screen.dart';
+import '../../services/company_backend.dart';
 import 'office_code_screen.dart';
 
 class UpperCaseTextFormatter extends TextInputFormatter {
@@ -192,6 +193,8 @@ class _LoginScreenState extends State<LoginScreen>
                               child: Text(
                                 'Sign in',
                                 style: AppTypography.heading.copyWith(
+                                  fontFamily: AppTypography.expressiveFamily,
+                                  fontSize: 28,
                                   color: context.colors.onSurface,
                                 ),
                               ),
@@ -389,9 +392,7 @@ class _LoginScreenState extends State<LoginScreen>
                             ],
                             const SizedBox(height: 8),
                             Text(
-                              company
-                                  ? 'Company access is by invitation.'
-                                  : 'Your Employee ID was provided when your account was created.',
+                              company ? 'Company access is by invitation.' : 'Your Employee ID was provided when your account was created.',
                               textAlign: TextAlign.center,
                               style: AppTypography.caption.copyWith(
                                 color: context.colors.onSurfaceVariant,
@@ -482,6 +483,7 @@ class _LoginScreenState extends State<LoginScreen>
   }
 
   void _openPasswordRecovery(BuildContext context, AuthProvider auth) {
+    var requestedEmail = '';
     Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (routeContext) => AccountEditScreen(
@@ -491,13 +493,24 @@ class _LoginScreenState extends State<LoginScreen>
           requireChange: false,
           initialValue: _controller.text,
           actionLabel: 'Send recovery email',
-          onSave: (value) => auth.backend!.resetPassword(value),
+          onSave: (value) async {
+            requestedEmail = value.trim();
+            await auth.backend!.resetPassword(requestedEmail);
+          },
           onSaved: () {
             if (!context.mounted ||
                 ModalRoute.of(routeContext)?.isCurrent != true) {
               return;
             }
-            Navigator.pop(routeContext);
+            Navigator.of(routeContext).pushReplacement<void, void>(
+              MaterialPageRoute(
+                builder: (_) => EmailCodeScreen(
+                  backend: auth.backend!,
+                  email: requestedEmail,
+                  initialType: CompanyEmailCode.recovery,
+                ),
+              ),
+            );
             AppToast.of(context).showSnackBar(
               const SnackBar(
                 content: Text(
