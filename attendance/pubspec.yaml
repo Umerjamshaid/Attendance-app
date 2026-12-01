@@ -72,11 +72,13 @@ dependencies:
   package_info_plus: ^10.2.1
   pub_semver: ^2.2.1
   url_launcher: ^6.3.3
+  flutter_email_sender: ^11.2.0
   gpt_markdown: ^1.4.1
   flutter_file_dialog: ^3.3.6
   
 
 dev_dependencies:
+  flutter_email_sender_method_channel: ^2.0.1
   flutter_test:
     sdk: flutter
 
@@ -99,11 +101,17 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  shaders:
+    - shaders/arc_sheen.frag
+
   assets:
     - assets/licenses/Buzz-Apache-2.0.txt
     - assets/licenses/Inter-OFL.txt
     - assets/licenses/PortalLabs-MIT.txt
     - assets/fonts/OFL-NanumPenScript.txt
+    - assets/fonts/OFL-GoogleSans.txt
+    - assets/fonts/OFL-GoogleSansCode.txt
+    - assets/fonts/OFL-Unbounded.txt
     - assets/logos/credits.jpeg
     - assets/UmerJamshaid_CV_v2.pdf
     - android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
@@ -121,6 +129,15 @@ flutter:
     - family: Nanum Pen Script
       fonts:
         - asset: assets/fonts/NanumPenScript-Regular.ttf
+    - family: Google Sans
+      fonts:
+        - asset: assets/fonts/GoogleSans.ttf
+    - family: Google Sans Code
+      fonts:
+        - asset: assets/fonts/GoogleSansCode.ttf
+    - family: Unbounded
+      fonts:
+        - asset: assets/fonts/Unbounded.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

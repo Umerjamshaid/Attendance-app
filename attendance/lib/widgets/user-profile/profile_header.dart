@@ -472,8 +472,6 @@ class _BannerState extends State<_Banner> {
     }
   }
 
-  static const int _decodeWidth = 1080;
-
   @override
   Widget build(BuildContext context) {
     final image = widget.path;
@@ -501,24 +499,26 @@ class _BannerState extends State<_Banner> {
                       key: ValueKey(
                         '${profileImageIdentity(image, viewer: viewer)}:$_imageRevision',
                       ),
-                      child: Image(
-                        image: profileImageProvider(
-                          image,
-                          viewer: viewer,
-                          width: _decodeWidth,
-                          refresh: refresh,
+                      child: LayoutBuilder(
+                        builder: (context, bounds) => Image(
+                          image: profileImageProvider(
+                            image,
+                            viewer: viewer,
+                            width: profileDecodeWidth(context, bounds.maxWidth),
+                            refresh: refresh,
+                          ),
+                          fit: BoxFit.cover,
+                          gaplessPlayback: true,
+                          frameBuilder: profileImageFrame(
+                            const _BannerGradient(),
+                          ),
+                          // The picked file can disappear (cache cleared). The
+                          // remove action stays available to clear the stale path.
+                          errorBuilder: (_, _, _) {
+                            _reportFailure(revision);
+                            return const _BannerGradient();
+                          },
                         ),
-                        fit: BoxFit.cover,
-                        gaplessPlayback: true,
-                        frameBuilder: profileImageFrame(
-                          const _BannerGradient(),
-                        ),
-                        // The picked file can disappear (cache cleared). The
-                        // remove action stays available to clear the stale path.
-                        errorBuilder: (_, _, _) {
-                          _reportFailure(revision);
-                          return const _BannerGradient();
-                        },
                       ),
                     ),
             ),

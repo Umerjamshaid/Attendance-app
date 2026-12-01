@@ -895,7 +895,7 @@ class _OfficeInviteCode extends StatelessWidget {
       revealDuration: const Duration(seconds: 12),
       textStyle: theme.textTheme.bodyLarge?.copyWith(
         color: colors.onSurface,
-        fontFamily: 'monospace',
+        fontFamily: AppTypography.codeFamily,
       ),
       onCopied: () => AppToast.of(context)
           .showSnackBar(const SnackBar(content: Text('Office code copied'))),

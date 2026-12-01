@@ -22,7 +22,7 @@ class HistoryHeader extends StatelessWidget {
             children: [
               Text(
                 'HISTORY',
-                style: AppTypography.inter(
+                style: AppTypography.style(
                   color: WC.white,
                   fontSize: 18,
                   fontWeight: FontWeight.w900,
@@ -93,7 +93,7 @@ class _DarkStatBadge extends StatelessWidget {
               children: [
                 Text(
                   '$count',
-                  style: AppTypography.inter(
+                  style: AppTypography.style(
                     color: WC.white,
                     fontSize: 20,
                     fontWeight: FontWeight.w900,
@@ -101,7 +101,7 @@ class _DarkStatBadge extends StatelessWidget {
                 ),
                 Text(
                   label.toUpperCase(),
-                  style: AppTypography.inter(
+                  style: AppTypography.style(
                     color: const Color(0xFF666666),
                     fontSize: 9,
                     fontWeight: FontWeight.w800,

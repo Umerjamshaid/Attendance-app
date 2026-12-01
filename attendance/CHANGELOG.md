@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+- Foreground admin check-in banners can appear above pushed screens. Recovery
+  email requests now lead directly to code entry with the reset type preselected.
+
+- History has a Check-in Replay sheet with swipe navigation and rolling dates.
+  Days without records are shown as unrecorded, not absent.
+- Settings has developer support, feature suggestions, issue reports and
+  animated feedback. Email opens as an editable draft, and feedback is not sent
+  automatically.
+- The new support area uses bundled Google Sans, Unbounded and Google Sans Code
+  alongside the existing Nanum Pen Script credit.
+- UI copy shares a bundled type scale across the app, with more readable
+  paragraph and caption spacing. Clocks and metrics keep stable-width digits.
+- A light sweep plays after a confirmed check-in, and the Profile gauge
+  highlights the track as its needle moves. Both respect reduced motion.
+- Support drafts open in the system email composer on iOS when Apple Mail is
+  configured, or an available email app. The address and draft remain copyable.
+- Profile banners decode for their displayed width and screen density, without
+  changing cached GIF originals or attendance evidence.
+
 ## 1.1.1
 
 ### Changed

@@ -20,7 +20,7 @@ abstract final class ProfileUi {
       AppTypography.themeOf(context);
 
   static TextStyle _typeStyle(BuildContext context, FontWeight weight) =>
-      AppTypography.inter(fontWeight: weight);
+      AppTypography.style(fontWeight: weight);
 
   /// Separators start after the leading icon so they align with row labels.
   static const double dividerIndent = rowInset + iconSize + rowInset;

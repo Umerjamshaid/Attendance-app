@@ -1,9 +1,11 @@
 import 'package:attendance/config/app_icons.dart';
 import 'package:attendance/config/ui_tokens.dart';
 import 'package:attendance/config/utility_surface_theme.dart';
+
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+
 import '../../widgets/user-profile/profile_section_card.dart';
 
 class SettingsLayout extends StatelessWidget {
@@ -134,25 +136,35 @@ class SettingsRow extends StatelessWidget {
     this.title, {
     super.key,
     this.detail,
+    this.icon,
+    this.highlighted = false,
     this.onTap,
     this.destructive = false,
   });
 
   final String title;
   final String? detail;
+  final IconData? icon;
+  final bool highlighted;
   final VoidCallback? onTap;
   final bool destructive;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final foreground = highlighted
+        ? theme.colorScheme.onSecondaryContainer
+        : null;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
       minTileHeight: 52,
+      tileColor: highlighted ? theme.colorScheme.secondaryContainer : null,
+      iconColor: foreground,
+      leading: icon == null ? null : Icon(icon, size: 20),
       title: Text(
         title,
         style: theme.textTheme.bodyLarge?.copyWith(
-          color: destructive ? theme.colorScheme.error : null,
+          color: destructive ? theme.colorScheme.error : foreground,
         ),
       ),
       subtitle: detail == null ? null : Text(detail!),

@@ -465,7 +465,7 @@ class _LogRow extends StatelessWidget {
                   children: [
                     Text(
                       time,
-                      style: AppTypography.inter(
+                      style: AppTypography.style(
                         fontSize: 16,
                         height: 1.3,
                         fontWeight: FontWeight.w600,

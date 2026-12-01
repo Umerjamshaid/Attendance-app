@@ -1,5 +1,6 @@
 import 'package:attendance/config/app_icons.dart';
 import 'package:attendance/config/app_theme.dart';
+import 'package:attendance/widgets/arc_sheen.dart';
 import 'package:attendance/widgets/home/attendance_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -25,6 +26,7 @@ Future<void> _mount(
   bool pulse = false,
   bool visible = true,
   bool dark = false,
+  int confirmations = 0,
   String label = 'Check in',
 }) => tester.pumpWidget(
   MaterialApp(
@@ -42,6 +44,7 @@ Future<void> _mount(
           onTap: onTap ?? () {},
           uploadLabel: label,
           pulseEnabled: pulse,
+          confirmedCheckIns: confirmations,
         ),
       ),
     ),
@@ -50,6 +53,43 @@ Future<void> _mount(
 
 void main() {
   setUpAll(loadTestFonts);
+
+  testWidgets('sheen sweeps once for a new confirmation, not restored state', (
+    tester,
+  ) async {
+    final sheen = find.byType(ArcSheen);
+    await _mount(tester, confirmations: 1);
+    expect(tester.widget<ArcSheen>(sheen).opacity, 0);
+
+    await _mount(tester, confirmations: 2, enabled: false);
+    await tester.pump(const Duration(milliseconds: 250));
+    final first = tester.widget<ArcSheen>(sheen);
+    expect(first.opacity, greaterThan(.5));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(tester.widget<ArcSheen>(sheen).heading, greaterThan(first.heading));
+    await tester.pumpAndSettle();
+    expect(tester.widget<ArcSheen>(sheen).opacity, 0);
+
+    await _mount(tester, confirmations: 2);
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(tester.widget<ArcSheen>(sheen).opacity, 0);
+    await _mount(tester, confirmations: 3, reduceMotion: true);
+    expect(sheen, findsNothing);
+  });
+
+  testWidgets('leaving Home stops a confirmation sweep without replay', (
+    tester,
+  ) async {
+    final sheen = find.byType(ArcSheen);
+    await _mount(tester);
+    await _mount(tester, confirmations: 1);
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(tester.widget<ArcSheen>(sheen).opacity, greaterThan(0));
+    await _mount(tester, confirmations: 1, visible: false);
+    expect(sheen, findsNothing);
+    await _mount(tester, confirmations: 1);
+    expect(tester.widget<ArcSheen>(sheen).opacity, 0);
+  });
 
   testWidgets(
     'round button springs without resizing and a cancelled tap does not fire',

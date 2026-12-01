@@ -20,6 +20,7 @@ import 'services/launch_failure_reporter.dart';
 import 'services/network_status.dart';
 import 'widgets/office/office_scope.dart';
 import 'widgets/app_toast.dart';
+import 'widgets/in_app_notification.dart';
 
 class AttendanceApp extends StatelessWidget {
   const AttendanceApp({super.key, this.onReady, this.onLaunchFailure});
@@ -43,7 +44,10 @@ class AttendanceApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       builder: (context, child) => AppToastHost(
         scopeKey: context.select((AuthProvider auth) => auth.officeScopeKey),
-        child: _NetworkNotice(child: child ?? const SizedBox.shrink()),
+        child: InAppNotificationHost(
+          scopeKey: context.select((AuthProvider auth) => auth.officeScopeKey),
+          child: _NetworkNotice(child: child ?? const SizedBox.shrink()),
+        ),
       ),
       home: _LaunchGate(onReady: onReady, onLaunchFailure: onLaunchFailure),
     );

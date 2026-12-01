@@ -7,6 +7,7 @@ abstract final class AppIcons {
   static const arrowRight = TablerIcons.arrowRight;
   static const bell = TablerIcons.bell;
   static const bellRinging = TablerIcons.bellRinging;
+  static const bulb = TablerIcons.bulb;
   static const brandGithub = TablerIcons.brandGithub;
   static const brightnessHalf = TablerIcons.brightnessHalf;
   static const camera = TablerIcons.camera;
@@ -55,6 +56,7 @@ abstract final class AppIcons {
   static const shieldCheck = TablerIcons.shieldCheck;
   static const shieldLock = TablerIcons.shieldLock;
   static const sun = TablerIcons.sun;
+  static const star = TablerIcons.star;
   static const trash = TablerIcons.trash;
   static const user = TablerIcons.user;
   static const users = TablerIcons.users;

@@ -149,7 +149,7 @@ class _ProfileScreenState extends State<ProfileScreen>
         Theme(
           data: Theme.of(context).copyWith(
             textTheme: Theme.of(context).textTheme.copyWith(
-              headlineSmall: AppTypography.inter(
+              headlineSmall: AppTypography.style(
                 textStyle: Theme.of(context).textTheme.headlineSmall,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),

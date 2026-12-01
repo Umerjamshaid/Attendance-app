@@ -39,7 +39,7 @@ class _AppIdentityFooterState extends State<AppIdentityFooter> {
     final colors = Theme.of(context).colorScheme;
     final creditStyle = TextStyle(
       color: colors.onSurfaceVariant,
-      fontFamily: 'Nanum Pen Script',
+      fontFamily: AppTypography.signatureFamily,
       fontSize: 22,
       height: 1.1,
     );
@@ -59,7 +59,7 @@ class _AppIdentityFooterState extends State<AppIdentityFooter> {
               textAlign: TextAlign.center,
               style: AppTypography.caption.copyWith(
                 color: colors.onSurfaceVariant,
-                fontFamily: 'monospace',
+                fontFamily: AppTypography.codeFamily,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             );

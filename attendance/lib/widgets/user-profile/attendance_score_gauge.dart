@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:portal_labs/portal_labs.dart' as portal;
 
 import '../../config/ui_tokens.dart';
+import '../arc_sheen.dart';
 import 'profile_section_card.dart';
 
 /// Portal's actual gauge, using existing fractions rather than a new score.
@@ -63,7 +64,7 @@ class AttendanceScoreGauge extends StatelessWidget {
                   trackGradientColors: [
                     available ? colors.primary : colors.outlineVariant,
                   ],
-                  valueTextStyle: AppTypography.inter(
+                  valueTextStyle: AppTypography.style(
                     fontSize: 40,
                     height: 1,
                     fontWeight: FontWeight.w700,
@@ -84,7 +85,7 @@ class AttendanceScoreGauge extends StatelessWidget {
             if (large) ...[
               Text(
                 available ? '${target.round()}%' : '\u2014',
-                style: AppTypography.inter(
+                style: AppTypography.style(
                   fontSize: 32,
                   fontWeight: FontWeight.w600,
                   color: colors.onSurface,
@@ -132,6 +133,8 @@ class _GaugeBodyState extends State<_GaugeBody> {
   @override
   Widget build(BuildContext context) {
     final value = widget.reduced || _revealed ? widget.target : 0.0;
+    final animateSheen =
+        !widget.reduced && TickerMode.valuesOf(context).enabled;
     return TickerMode(
       enabled: !widget.reduced,
       child: Stack(
@@ -157,8 +160,13 @@ class _GaugeBodyState extends State<_GaugeBody> {
                         stiffness: 120,
                         damping: 18,
                       ),
-                      builder: (context, fraction, _) =>
-                          _marker(constraints.biggest, fraction, color),
+                      builder: (context, fraction, _) => _marker(
+                        constraints.biggest,
+                        fraction,
+                        color,
+                        target: value / 100,
+                        animateSheen: animateSheen,
+                      ),
                     ),
               ),
             ),
@@ -167,27 +175,25 @@ class _GaugeBodyState extends State<_GaugeBody> {
     );
   }
 
-  Widget _marker(Size size, double fraction, Color color) {
+  Widget _marker(
+    Size size,
+    double fraction,
+    Color color, {
+    required double target,
+    required bool animateSheen,
+  }) {
     // Match Portal's arc geometry; its built-in tip is fixed at 12 o'clock.
     final style = widget.style;
     final outer = math.min(size.width, size.height) / 2;
     final scale = outer / 120;
-    final radius =
-        outer -
-        scale *
-            (math.max(
-                  style.tickLength + style.tickGap,
-                  style.trackThickness / 2,
-                ) +
-                style.trackThickness / 2 +
-                style.indicatorGap +
-                9);
-    final angle =
-        (style.startAngleDegrees +
-            style.sweepAngleDegrees * fraction.clamp(0.0, 1.0)) *
-        math.pi /
-        180;
-    return Center(
+    final halfTrack = style.trackThickness / 2;
+    final trackRadius =
+        outer - scale * math.max(style.tickLength + style.tickGap, halfTrack);
+    final radius = trackRadius - scale * (halfTrack + style.indicatorGap + 9);
+    final start = style.startAngleDegrees * math.pi / 180;
+    final sweep = style.sweepAngleDegrees * math.pi / 180;
+    final angle = start + sweep * fraction.clamp(0.0, 1.0);
+    final marker = Center(
       child: Transform.translate(
         offset: Offset(
           math.cos(angle) * radius,
@@ -202,6 +208,25 @@ class _GaugeBodyState extends State<_GaugeBody> {
           ),
         ),
       ),
+    );
+    if (!animateSheen) return marker;
+
+    final distance = (target - fraction).abs();
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ArcSheen(
+          center: size.center(Offset(0, outer * .18)),
+          radius: trackRadius,
+          width: style.trackThickness * scale,
+          heading: angle,
+          start: start,
+          sweep: sweep,
+          color: Color.lerp(color, Colors.white, .8)!,
+          opacity: ((distance - .006) * 8).clamp(0.0, .65),
+        ),
+        marker,
+      ],
     );
   }
 }

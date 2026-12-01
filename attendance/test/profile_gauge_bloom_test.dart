@@ -8,6 +8,7 @@ import 'package:attendance/services/banner_color_image.dart';
 import 'package:attendance/services/company_backend.dart';
 import 'package:attendance/services/preview_company_backend.dart';
 import 'package:attendance/services/profile_media.dart';
+import 'package:attendance/widgets/arc_sheen.dart';
 import 'package:attendance/widgets/user-profile/attendance_score_gauge.dart';
 import 'package:attendance/widgets/user-profile/banner_color_sheet.dart';
 import 'package:flutter/material.dart';
@@ -169,6 +170,9 @@ void main() {
       );
       final gauge = find.byType(portal.ScoreGauge);
       final marker = find.byKey(const ValueKey('attendance_gauge_marker'));
+      final sheen = find.byType(ArcSheen);
+      final resting = tester.widget<ArcSheen>(sheen);
+      expect(resting.opacity, 0);
       expect(gauge, findsOneWidget);
       expect(tester.getCenter(marker).dx, lessThan(tester.getCenter(gauge).dx));
       expect(tester.getCenter(marker).dy, lessThan(tester.getCenter(gauge).dy));
@@ -176,7 +180,11 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(tester.binding.transientCallbackCount, greaterThan(0));
+      final moving = tester.widget<ArcSheen>(sheen);
+      expect(moving.opacity, greaterThan(0));
+      expect(moving.heading, greaterThan(resting.heading));
       await tester.pumpAndSettle();
+      expect(tester.widget<ArcSheen>(sheen).opacity, 0);
       expect(
         tester.widget<portal.ScoreGauge>(find.byType(portal.ScoreGauge)).value,
         85,
@@ -269,6 +277,7 @@ void main() {
           reduced: true,
         );
         expect(find.text('100%'), findsOneWidget);
+        expect(find.byType(ArcSheen), findsNothing);
         expect(tester.binding.transientCallbackCount, 0);
         await mount(
           tester,

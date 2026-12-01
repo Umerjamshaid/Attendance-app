@@ -109,7 +109,7 @@ class _Chip extends StatelessWidget {
           textAlign: TextAlign.center,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: AppTypography.inter(
+          style: AppTypography.style(
             fontSize: 13,
             height: 1.2,
             fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,

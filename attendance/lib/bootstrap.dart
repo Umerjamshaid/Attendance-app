@@ -87,6 +87,9 @@ void runAttendanceApp({
             'assets/licenses/Buzz-Apache-2.0.txt',
         'Inter': 'assets/licenses/Inter-OFL.txt',
         'Nanum Pen Script': 'assets/fonts/OFL-NanumPenScript.txt',
+        'Google Sans': 'assets/fonts/OFL-GoogleSans.txt',
+        'Google Sans Code': 'assets/fonts/OFL-GoogleSansCode.txt',
+        'Unbounded': 'assets/fonts/OFL-Unbounded.txt',
       }.entries) {
         yield LicenseEntryWithLineBreaks([
           entry.key,

@@ -40,6 +40,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   bool _isCheckedIn = false;
   String _checkInTime = '';
   bool _isLocalLoading = false;
+  int _confirmedCheckIns = 0;
   late AnimationController _successController;
   late Animation<double> _scaleAnimation;
 
@@ -106,7 +107,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             SnackBar(
               content: Text(
                 '✗ Camera permission is blocked. Enable it in Settings.',
-                style: AppTypography.inter(fontWeight: FontWeight.w600),
+                style: AppTypography.style(fontWeight: FontWeight.w600),
               ),
               behavior: SnackBarBehavior.floating,
               action: SnackBarAction(
@@ -121,7 +122,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             SnackBar(
               content: Text(
                 '✗ Camera permission is required to check in.',
-                style: AppTypography.inter(fontWeight: FontWeight.w600),
+                style: AppTypography.style(fontWeight: FontWeight.w600),
               ),
               behavior: SnackBarBehavior.floating,
             ),
@@ -147,7 +148,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           SnackBar(
             content: Text(
               '✗ Failed to open camera: $e',
-              style: AppTypography.inter(fontWeight: FontWeight.w600),
+              style: AppTypography.style(fontWeight: FontWeight.w600),
             ),
             behavior: SnackBarBehavior.floating,
           ),
@@ -189,6 +190,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           setState(() {
             _isCheckedIn = true;
             _checkInTime = attendanceProvider.checkInTime;
+            _confirmedCheckIns++;
           });
           _successController.forward();
           if (!InAppNotification.show(
@@ -245,11 +247,12 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         if (!mounted) return;
 
         if (success) {
+          setState(() => _confirmedCheckIns++);
           AppToast.of(context).showSnackBar(
             SnackBar(
               content: Text(
                 '✓ Attendance marked successfully!',
-                style: AppTypography.inter(fontWeight: FontWeight.w600),
+                style: AppTypography.style(fontWeight: FontWeight.w600),
               ),
               duration: const Duration(seconds: 2),
               behavior: SnackBarBehavior.floating,
@@ -278,7 +281,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           SnackBar(
             content: Text(
               '✗ ${e.toString().replaceAll('Exception: ', '')}',
-              style: AppTypography.inter(fontWeight: FontWeight.w600),
+              style: AppTypography.style(fontWeight: FontWeight.w600),
             ),
             duration: const Duration(seconds: 4),
             behavior: SnackBarBehavior.floating,
@@ -402,6 +405,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                           isLoading:
                               _isLocalLoading || attendanceProvider.isLoading,
                           onTap: _handleCheckIn,
+                          confirmedCheckIns: _confirmedCheckIns,
                           pulseEnabled: !isCheckedIn,
                           isUploadEnabled: canUpload,
                           uploadLabel: canUpload
@@ -601,7 +605,7 @@ class _LiveClockHeroState extends State<_LiveClockHero> {
                 child: Text(
                   timeStr,
                   maxLines: 1,
-                  style: AppTypography.inter(
+                  style: AppTypography.style(
                     fontSize: 44,
                     height: 1.15,
                     letterSpacing: 0,

@@ -3,6 +3,7 @@ import 'package:attendance/config/app_theme.dart';
 import 'package:attendance/models/employees_model.dart';
 import 'package:attendance/widgets/user-profile/profile_section_card.dart';
 import 'package:flutter/material.dart';
+
 import 'attendance_score_gauge.dart';
 
 /// Presents / absents / leaves in one grouped surface.
@@ -95,7 +96,7 @@ class _StatItem extends StatelessWidget {
   final String label;
   final Color color;
 
-  TextStyle _numberStyle(BuildContext context) => AppTypography.inter(
+  TextStyle _numberStyle(BuildContext context) => AppTypography.style(
     fontSize: 24,
     height: 1.2,
     fontWeight: FontWeight.w600,

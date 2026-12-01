@@ -546,7 +546,7 @@ class _StateView extends StatelessWidget {
             child: Text(
               title,
               textAlign: TextAlign.center,
-              style: AppTypography.inter(
+              style: AppTypography.style(
                 fontSize: 18,
                 height: 1.3,
                 fontWeight: FontWeight.w600,
@@ -579,7 +579,7 @@ class _StateView extends StatelessWidget {
                 minimumSize: const Size(0, 44),
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 shape: const StadiumBorder(),
-                textStyle: AppTypography.inter(
+                textStyle: AppTypography.style(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                 ),

@@ -83,7 +83,9 @@ void main() {
       );
       expect(colors.surface, theme.scaffoldBackgroundColor);
       expect(theme.appBarTheme.backgroundColor, theme.scaffoldBackgroundColor);
-      expect(theme.textTheme.bodyLarge?.fontFamily, 'Inter');
+      expect(theme.textTheme.bodyLarge?.fontFamily, 'Google Sans');
+      expect(theme.textTheme.bodyLarge?.fontSize, 16);
+      expect(theme.textTheme.bodyMedium?.height, 20 / 14);
     });
 
     test(

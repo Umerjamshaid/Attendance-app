@@ -22,9 +22,9 @@ Future<void> loadTestFonts() async {
   }.entries) {
     final loader = FontLoader(entry.key)
       ..addFont(
-        File.fromUri(
-          fonts.resolve(entry.value),
-        ).readAsBytes().then(ByteData.sublistView),
+        File.fromUri(fonts.resolve(entry.value))
+            .readAsBytes()
+            .then(ByteData.sublistView),
       );
     await loader.load();
   }
@@ -46,4 +46,13 @@ Future<void> loadTestFonts() async {
   await (FontLoader('Nanum Pen Script')
         ..addFont(rootBundle.load('assets/fonts/NanumPenScript-Regular.ttf')))
       .load();
+  for (final (name, file) in [
+    ('Google Sans', 'GoogleSans.ttf'),
+    ('Google Sans Code', 'GoogleSansCode.ttf'),
+    ('Unbounded', 'Unbounded.ttf'),
+  ]) {
+    await (FontLoader(
+      name,
+    )..addFont(rootBundle.load('assets/fonts/$file'))).load();
+  }
 }

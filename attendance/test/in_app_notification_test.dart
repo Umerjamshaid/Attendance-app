@@ -29,6 +29,35 @@ Future<BuildContext> _mount(
 }
 
 void main() {
+  testWidgets('app-level banner is actionable above a pushed screen', (
+    tester,
+  ) async {
+    late BuildContext home;
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (_, child) => InAppNotificationHost(child: child!),
+        home: Builder(
+          builder: (context) {
+            home = context;
+            return const Scaffold();
+          },
+        ),
+      ),
+    );
+    Navigator.of(home).push<void>(
+      MaterialPageRoute(builder: (_) => const Scaffold(body: Text('Settings'))),
+    );
+    await tester.pumpAndSettle();
+    InAppNotification.show(
+      home,
+      const InAppNotification(title: 'Employee checked in'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Employee checked in').hitTestable(), findsOneWidget);
+    await tester.tap(find.byType(IconButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Settings'), findsOneWidget);
+  });
   testWidgets(
     'queues banners, dismisses by swipe, and invokes an action once',
     (tester) async {

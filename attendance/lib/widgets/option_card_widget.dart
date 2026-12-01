@@ -42,7 +42,7 @@ class OptionCard extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               label,
-              style: AppTypography.inter(
+              style: AppTypography.style(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: const Color(0xFF1B1D1F),
@@ -52,7 +52,7 @@ class OptionCard extends StatelessWidget {
             Text(
               subtitle,
               textAlign: TextAlign.center,
-              style: AppTypography.inter(
+              style: AppTypography.style(
                 fontSize: 10,
                 color: Colors.grey[500],
                 fontWeight: FontWeight.w500,

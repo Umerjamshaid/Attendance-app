@@ -477,3 +477,88 @@ session routing are unchanged in this checkpoint.
 - Verification: 327 Flutter tests, 18 Edge Function tests, and the isolated
   PGlite migration/RLS suite passed. Flutter analysis reported the existing
   screenshot-tool mock warnings and one existing constructor style lint.
+
+## Replay And Support Prototype (2026-11-25)
+
+- The History app bar opens Check-in Replay when history is available. The
+  sheet snapshots the existing office-local records and browses calendar days
+  with swipe or arrow buttons. Empty days are unrecorded, not inferred
+  absences. It leaves the History overview, pinned groups and data fetching
+  intact. Portal Labs' flip counter rolls the date in the navigation direction.
+- Settings' Support section links to the GitHub project and opens editable
+  email drafts for feature suggestions, issue reports and app feedback. The
+  published Portal Labs FeedbackInteraction selects a local rating with Undo.
+  No sender, office, device or attendance details are attached automatically;
+  the app does not send, post, star, or donate on the user's behalf.
+- The type roles follow the reference: Google Sans body, Unbounded headings,
+  Google Sans Code values and the existing Nanum Pen Script signature. Only
+  the new surfaces and the shared version footer change. No BunPod source or
+  assets were copied. Google Sans is the Android variable font from the
+  [official v14.000 release](https://github.com/googlefonts/googlesans/releases/tag/v14.000).
+  Unbounded and Google Sans Code come from Google Fonts revision
+  `aa235c2ef8d678e6f1d4797d1514fccfbe160c18`. Their OFL notices ship beside the
+  fonts and appear in app licenses.
+- Reduced motion uses plain dates and standard thumbs controls. No new
+  dependencies, email service or Supabase deployment are needed for this work.
+
+## Shared Typography Pass (2026-11-25)
+
+- Google Sans is now the offline UI face in `AppTypography`. Body text
+  follows the 16/22 and 14/20 size/line-height roles; compact captions stay
+  at 12 or 13 logical pixels. Titles, controls, text fields and helper
+  messages remain distinct roles. Do not disable device text scaling.
+- Use Inter with tabular figures for clocks and attendance metrics, Google
+  Sans Code for invite codes and version/build metadata, Unbounded for short
+  expressive headings, and Nanum Pen Script only for the maker signature.
+  The previously approved Office Switch sheet keeps its Office Inter face.
+- Fonts remain bundled with their existing licenses. No typography change
+  adds a network fetch, changes the color palette, or collects feedback.
+- References: [Flutter TextTheme](https://api.flutter.dev/flutter/material/TextTheme-class.html),
+  [Material type roles](https://developer.android.com/codelabs/m3-design-theming),
+  and [Flutter large-font support](https://docs.flutter.dev/ui/accessibility/ui-design-and-styling).
+
+## Check-in And Profile Shader Trial
+
+- Both accents use the bundled `shaders/arc_sheen.frag`. The Home sweep plays
+  only on a new confirmed submission, not when loading existing attendance.
+  The Profile sheen follows the same spring as the Portal gauge marker and
+  fades before it settles. Neither changes the layout, data or check-in flow.
+- The original pulse, press and gauge remain in place when shaders cannot
+  load. Reduced motion skips both effects; inactive Home tabs stop the
+  confirmation sweep without replaying it on return.
+- Run `flutter test test/arc_sheen_test.dart test/attendance_button_test.dart
+  test/profile_gauge_bloom_test.dart`. The shader test samples actual rendered
+  pixels. Physical Android frame pacing remains a separate check.
+
+## Support Composer And Banner Decode (2026-11-27)
+
+- Help Centre, maker credits and Support drafts share `openSupportEmail`.
+  `flutter_email_sender` uses the in-app Apple Mail composer when configured;
+  Android opens an email app or chooser. Cancelling is not a failure and no
+  feedback is sent or stored by Attendance. The address and draft can still
+  be copied when no composer opens.
+- Banners now pass their layout width times device pixel ratio to the existing
+  decoded-image cache. Avatar and office logo sizing was already adaptive.
+  Signed URL refresh, original GIF files and full-resolution evidence are
+  unchanged. There is no swipable photo gallery in this build, so there is no
+  image prefetch on tab swipes or for unopened evidence.
+
+## Replacement For PR #28
+
+- Use current `main` as the base. It already has office invite codes, email
+  verification, employee discovery, the profile gauge and banner controls, and
+  native startup. Do not replay the old Flutter splash or the Discord artwork
+  from the prototype branch.
+- The support entry point follows [Flutter Pro Design's native composer
+  pattern](https://flutterpro.design/details/in-app-email-composer) using
+  Attendance's existing mail helper and copy fallback. Android hands the draft
+  to the chosen mail app; the in-app Apple Mail UI still needs a device test.
+- Admin check-in alerts now render above foreground routes. The private Realtime
+  migration and invitation feedback function were already deployed separately.
+  No SMTP settings or email quotas changed. Verify a second user's check-in
+  reaches an admin on Settings without a manual refresh.
+- Password recovery keeps link support and offers the one-time email code on
+  the next screen. Verify both methods with separate emails on a phone.
+- ARM64 test build 4031 uses the same debug signing certificate as build 4030.
+  Keep it off public release channels until production signing and secure
+  session storage/backup handling are addressed.
