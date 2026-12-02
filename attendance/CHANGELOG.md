@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Prepared a migration that removes direct API-role grants from the hosted
+  RLS event-trigger helper without changing office RPCs. Added Phase 0
+  backup and restore guidance and draft privacy, terms, and account-deletion
+  documentation. The migration has not been deployed.
+
 - Foreground admin check-in banners can appear above pushed screens. Recovery
   email requests now lead directly to code entry with the reset type preselected.
 

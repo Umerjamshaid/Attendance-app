@@ -1,7 +1,8 @@
 // Runs the actual migration against an isolated PostgreSQL WASM database.
 import assert from 'node:assert/strict';
-import { readFile, readdir } from 'node:fs/promises';
+import { copyFile, mkdtemp, readFile, readdir, rmdir, unlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const require = createRequire(import.meta.url);
@@ -481,5 +482,97 @@ await value(`select public.switch_office('${company}') as value`);
 assert.equal((await value(`select public.current_employee('${company}') as value`)).id, 'EMP001');
 assert.equal(await value(`select id as value from public.memberships where organization_id='${company}' and user_id='${employee}'`), originalMembership);
 assert.equal(await value(`select id as value from public.check_ins where id='${before.id}'`), before.id);
+await db.exec('reset role');
+// The normal migration sweep tested an installation without the hosted helper.
+const hardening = migrations.find((name) => name.endsWith('_restrict_rls_event_trigger_execute.sql'));
+const hardeningSql = await readFile(new URL(`../supabase/migrations/${hardening}`, import.meta.url), 'utf8');
+await db.exec(`create function public.rls_auto_enable() returns integer language sql as 'select 1'`);
+await assert.rejects(db.exec(hardeningSql), /Unexpected public\.rls_auto_enable/);
+assert.equal(await value("select has_function_privilege('anon', 'public.rls_auto_enable()', 'EXECUTE') as value"), true);
+await db.exec(`
+  drop function public.rls_auto_enable();
+  create function public.rls_auto_enable() returns event_trigger
+  language plpgsql security definer set search_path = '' as $$
+  declare ddl record;
+  begin
+    for ddl in select * from pg_catalog.pg_event_trigger_ddl_commands() loop
+      if ddl.schema_name = 'public' and ddl.object_type = 'table' then
+        execute pg_catalog.format('alter table %s enable row level security', ddl.objid::regclass);
+      end if;
+    end loop;
+  end;
+  $$;
+  create event trigger fixture_auto_enable_rls on ddl_command_end
+    when tag in ('CREATE TABLE') execute function public.rls_auto_enable();
+  grant execute on function public.rls_auto_enable() to anon, authenticated, service_role;
+  grant create on schema public to authenticated;
+`);
+const applicationGrants = () => db.query(`
+  select p.oid::regprocedure::text as signature,
+    has_function_privilege('anon', p.oid, 'EXECUTE') as anon,
+    has_function_privilege('authenticated', p.oid, 'EXECUTE') as authenticated,
+    has_function_privilege('service_role', p.oid, 'EXECUTE') as service
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.proname <> 'rls_auto_enable'
+  order by signature
+`).then(({ rows }) => rows);
+const originalGrants = await applicationGrants();
+await db.exec(hardeningSql);
+await db.exec(hardeningSql);
+const helper = await db.query(`
+  select has_function_privilege('anon', p.oid, 'EXECUTE') as anon,
+    has_function_privilege('authenticated', p.oid, 'EXECUTE') as authenticated,
+    has_function_privilege('service_role', p.oid, 'EXECUTE') as service,
+    e.evtenabled as enabled
+  from pg_proc p join pg_event_trigger e on e.evtfoid = p.oid
+  where p.oid = 'public.rls_auto_enable()'::regprocedure
+`);
+assert.deepEqual(helper.rows, [{ anon: false, authenticated: false, service: true, enabled: 'O' }]);
+assert.deepEqual(await applicationGrants(), originalGrants, 'all application function grants stay the same');
+// This fixture can create a table as a role with no direct helper grant.
+await role('authenticated', employee);
+await db.exec('create table public.phase0_rls_probe(id integer)');
+assert.equal(await value("select relrowsecurity as value from pg_class where oid = 'public.phase0_rls_probe'::regclass"), true);
+await db.exec('reset role');
+const snapshot = await db.dumpDataDir();
 await db.close();
-console.log('PASS: office authorization, evidence isolation, invitation acceptance, employee removal and re-invite, preserved check-ins, scoped leases, check-in activity, logos, retention, and last-admin protection');
+const restored = new PGlite({ loadDataDir: snapshot });
+const scratch = await mkdtemp(join(tmpdir(), 'attendance-restore-fixture-'));
+const originalObject = join(scratch, 'sample-evidence.png');
+const backedUpObject = join(scratch, 'sample-evidence-backup.png');
+const restoredObject = join(scratch, 'sample-evidence-restored.png');
+try {
+  const record = await restored.query(`
+    select c.id, e.photo_path, b.public as bucket_public
+    from public.check_ins c
+    join public.attendance_evidence e on e.check_in_id = c.id
+    join storage.objects o on o.name = e.photo_path and o.bucket_id = 'attendance-evidence'
+    join storage.buckets b on b.id = o.bucket_id
+    where c.id = $1
+  `, [before.id]);
+  assert.deepEqual(record.rows, [{
+    id: before.id,
+    photo_path: `${company}/${employee}/${request}`,
+    bucket_public: false,
+  }]);
+  const sample = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jFd0AAAAASUVORK5CYII=',
+    'base64',
+  );
+  await writeFile(originalObject, sample);
+  await copyFile(originalObject, backedUpObject);
+  await unlink(originalObject);
+  await assert.rejects(readFile(restoredObject), { code: 'ENOENT' });
+  await copyFile(backedUpObject, restoredObject);
+  assert.deepEqual(await readFile(restoredObject), sample);
+} finally {
+  await restored.close();
+  for (const file of [originalObject, backedUpObject, restoredObject]) {
+    await unlink(file).catch((error) => {
+      if (error.code !== 'ENOENT') throw error;
+    });
+  }
+  await rmdir(scratch);
+}
+console.log('PASS: office authorization, evidence isolation, invitation acceptance, employee removal and re-invite, preserved check-ins, scoped leases, check-in activity, logos, retention, last-admin protection, and event-trigger grants');
+console.log('PASS: disposable database restore and separate synthetic evidence file restore');
