@@ -72,6 +72,11 @@ assert.deepEqual(
 assert.equal((await db.query('select id from public.check_ins')).rows[0].id, before.id);
 assert.equal((await db.query('select count(*)::int as n from public.memberships')).rows[0].n, 3);
 assert.equal((await db.query(`select created_by from public.organizations where id='${company}'`)).rows[0].created_by, null, 'migration must not invent owner privileges');
+assert.equal(
+  (await db.query("select count(*)::int as count from public.organization_subscriptions where plan_code = 'grandfathered' and status = 'active' and current_period_end is null")).rows[0].count,
+  2,
+  'both pre-migration offices receive non-expiring legacy subscriptions without changing ownership',
+);
 assert.equal((await db.query(`select organization_id from public.submission_attempts where user_id='${admin}'`)).rows[0].organization_id, company);
 assert.equal((await db.query("select count(*)::int as n from storage.buckets where id='office-logos' and not public")).rows[0].n, 1);
 /** Switches the isolated database's SQL role and simulated authenticated user. */
@@ -483,6 +488,77 @@ assert.equal((await value(`select public.current_employee('${company}') as value
 assert.equal(await value(`select id as value from public.memberships where organization_id='${company}' and user_id='${employee}'`), originalMembership);
 assert.equal(await value(`select id as value from public.check_ins where id='${before.id}'`), before.id);
 await db.exec('reset role');
+// Exercise the Phase 1 API with actual roles and keep the existing restore fixture unchanged.
+await db.exec('begin');
+assert.equal(await value(`select plan_code as value from public.organization_subscriptions where organization_id='${created}'`), 'grandfathered');
+await db.exec(`
+  update public.organizations set created_by='${other}' where id='${otherCompany}';
+  insert into auth.users(id,email) values
+    ('20000000-0000-4000-8000-000000000004', 'extra-admin@example.invalid'),
+    ('20000000-0000-4000-8000-000000000005', 'paused@example.invalid');
+  insert into public.memberships(user_id,organization_id,employee_code,role,active) values
+    ('20000000-0000-4000-8000-000000000004','${company}','EXTRA-ADMIN','admin',true),
+    ('20000000-0000-4000-8000-000000000005','${company}','PAUSED','employee',false);
+  insert into storage.objects(bucket_id,name,metadata) values
+    ('attendance-evidence','${company}/unused/usage-proof.jpg','{"size":700}'),
+    ('office-logos','${company}/usage-proof.png','{"size":"300"}'),
+    ('attendance-evidence','${company}/unused/missing-size.jpg','{"size":"unknown"}'),
+    ('attendance-evidence','${otherCompany}/unused/usage-proof.jpg','{"size":651}'),
+    ('profile-media','${company}/avatar-usage.png','{"size":99,"mimetype":"image/png"}');
+`);
+await role('service_role');
+await db.exec(`update public.organization_subscriptions set plan_code='free', billing_provider='test',
+  provider_customer_id='test-customer', provider_subscription_id='test-subscription'
+  where organization_id='${otherCompany}'`);
+assert.equal(await value(`select provider_customer_id as value from public.organization_subscriptions where organization_id='${otherCompany}'`), 'test-customer');
+
+const planFor = (office) => value(`select plan_code as value from public.organization_subscriptions where organization_id='${office}'`);
+const usageFor = async (office) => (await db.query(
+  'select active_employees::int, active_admins::int, storage_bytes::int from public.organization_usage where organization_id=$1',
+  [office],
+)).rows;
+const planDenied = async (sql) => {
+  await db.exec('savepoint plan_denied');
+  try {
+    await assert.rejects(db.exec(sql), { code: '42501' });
+  } finally {
+    await db.exec('rollback to savepoint plan_denied; release savepoint plan_denied');
+  }
+};
+await role('authenticated', admin);
+assert.equal(await planFor(company), 'grandfathered');
+assert.deepEqual(await usageFor(company), [{ active_employees: 2, active_admins: 2, storage_bytes: 1000 }]);
+assert.deepEqual(await usageFor(otherCompany), []);
+assert.equal(await value("select count(*)::int as value from public.plans where code='free'"), 0);
+await planDenied(`update public.organization_subscriptions set plan_code='free' where organization_id='${company}'`);
+await planDenied("update public.plans set max_employees=100 where code='grandfathered'");
+await planDenied(`select * from attendance_internal.office_usage_for_owner('${otherCompany}')`);
+
+await role('authenticated', other);
+assert.equal(await planFor(otherCompany), 'free');
+assert.deepEqual(await usageFor(company), []);
+assert.equal((await usageFor(otherCompany))[0].storage_bytes, 651);
+assert.equal(await value("select max_employees as value from public.plans where code='free'"), 5);
+await planDenied('select provider_customer_id from public.organization_subscriptions');
+
+for (const member of ['20000000-0000-4000-8000-000000000004', employee]) {
+  await role('authenticated', member);
+  assert.equal(await value('select count(*)::int as value from public.plans'), 0);
+  assert.equal(await value('select count(*)::int as value from public.organization_subscriptions'), 0);
+  assert.deepEqual(await usageFor(company), []);
+}
+await role('anon');
+await planDenied('select code from public.plans');
+await planDenied('select organization_id from public.organization_subscriptions');
+await planDenied('select * from public.organization_usage');
+
+await db.exec('reset role');
+await db.exec(`update public.memberships set active=false where organization_id='${otherCompany}' and user_id='${other}'`);
+await role('authenticated', other);
+assert.deepEqual(await usageFor(otherCompany), []);
+assert.equal(await value('select count(*)::int as value from public.organization_subscriptions'), 0);
+await db.exec('rollback');
+
 // The normal migration sweep tested an installation without the hosted helper.
 const hardening = migrations.find((name) => name.endsWith('_restrict_rls_event_trigger_execute.sql'));
 const hardeningSql = await readFile(new URL(`../supabase/migrations/${hardening}`, import.meta.url), 'utf8');
