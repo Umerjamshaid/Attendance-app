@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src https://*.supabase.co; style-src 'self'; form-action 'none'; base-uri 'none'">
+  <title>Create an account | P Attendance</title>
+  <link rel="stylesheet" href="signup.css">
+  <script src="config.js" defer></script>
+  <script src="signup.js" defer></script>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
+</head>
+<body>
+  <main>
+    <p class="brand">P Attendance</p>
+    <h1>Create an account</h1>
+    <form hidden>
+      <label for="email">Work email</label>
+      <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
+      <div id="challenge"></div>
+      <button type="submit" disabled>Send confirmation</button>
+    </form>
+    <p id="status" role="status">Registration is unavailable.</p>
+  </main>
+</body>
+</html>

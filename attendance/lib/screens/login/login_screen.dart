@@ -9,6 +9,7 @@ import 'package:motor/motor.dart';
 import 'package:portal_labs/portal_labs.dart'
     show LoadingShapes, LoadingShapesStyle;
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../config/app_theme.dart';
 import '../../config/app_info.dart';
@@ -416,6 +417,7 @@ class _LoginScreenState extends State<LoginScreen>
     final colors = context.colors;
     final enabled = !busy && auth.isConfigured;
     final hasOfficeCode = auth.backend?.supportsOfficeInviteCodes == true;
+    final signupPage = auth.officeBackend?.ownerSignupPage;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -424,7 +426,7 @@ class _LoginScreenState extends State<LoginScreen>
           child: Semantics(
             header: true,
             child: Text(
-              'Other ways to sign in',
+              signupPage == null ? 'Other ways to sign in' : 'Account options',
               style: AppTypography.label.copyWith(color: colors.primary),
             ),
           ),
@@ -457,11 +459,32 @@ class _LoginScreenState extends State<LoginScreen>
                       )
                     : null,
               ),
+              if (signupPage != null) ...[
+                const Divider(height: 1, indent: 52, endIndent: 16),
+                _LoginMethod(
+                  label: 'Create an account',
+                  icon: AppIcons.plus,
+                  onTap: enabled ? () => _openSignup(context, signupPage) : null,
+                ),
+              ],
             ],
           ),
         ),
       ],
     );
+  }
+
+  Future<void> _openSignup(BuildContext context, Uri page) async {
+    try {
+      if (await launchUrl(page, mode: LaunchMode.externalApplication)) return;
+    } on Exception {
+      // Some devices have no browser available.
+    }
+    if (context.mounted) {
+      AppToast.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open account registration.')),
+      );
+    }
   }
 
   void _openOfficeCode(BuildContext context, AuthProvider auth) {

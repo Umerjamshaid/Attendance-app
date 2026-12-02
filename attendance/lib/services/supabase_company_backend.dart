@@ -24,6 +24,8 @@ const _officePlanErrors = {
       'Check-ins are paused for this office. Contact your office owner.',
   'office_plan_unavailable':
       'The office plan is temporarily unavailable. Try again later.',
+  'first_office_unavailable':
+      'First-office setup is unavailable. Check your office access.',
 };
 
 class _OfficeSession {
@@ -77,11 +79,13 @@ class SupabaseCompanyBackend extends CompanyBackend {
     this.client, {
     SharedPreferences? preferences,
     NetworkStatus? connection,
+    Uri? ownerSignupPage,
   }) : _session = _OfficeSession(preferences, connection),
        _userId = null,
        _officeId = null,
        _generation = null,
-       _accountEmployee = null;
+       _accountEmployee = null,
+       ownerSignupPage = ownerSignupPage ?? BackendConfig.ownerSignupPage;
   SupabaseCompanyBackend._scoped(
     this.client,
     this._session,
@@ -89,6 +93,7 @@ class SupabaseCompanyBackend extends CompanyBackend {
     this._officeId, {
     Employee? accountEmployee,
   }) : _generation = _session.generation,
+       ownerSignupPage = null,
        _accountEmployee = accountEmployee;
   final SupabaseClient client;
   final _OfficeSession _session;
@@ -96,6 +101,8 @@ class SupabaseCompanyBackend extends CompanyBackend {
   final String? _officeId;
   final int? _generation;
   final Employee? _accountEmployee;
+  @override
+  final Uri? ownerSignupPage;
   AttendancePolicy _policy = const AttendancePolicy();
   bool _hasPolicy = false;
   Future<AttendancePolicy>? _policyRequest;
@@ -319,6 +326,10 @@ class SupabaseCompanyBackend extends CompanyBackend {
         ? await _rpc('resolve_office_context')
         : await _rpc('current_employee', params: {'p_organization': _office});
     if (row == null) {
+      if (ownerSignupPage != null &&
+          await _rpc('first_office_available') == true) {
+        throw const FirstOfficeRequired();
+      }
       throw const CompanyAccessException(
         'Your company access is inactive. Contact an admin.',
       );
@@ -359,6 +370,8 @@ class SupabaseCompanyBackend extends CompanyBackend {
     try {
       final employee = await _current();
       return employee;
+    } on FirstOfficeRequired {
+      rethrow; // Keep the verified session for onboarding.
     } catch (_) {
       await client.auth.signOut();
       rethrow;
@@ -1116,6 +1129,30 @@ class SupabaseCompanyBackend extends CompanyBackend {
     () async =>
         await _rpc('create_office', params: {'p_name': name.trim()}) as String,
   );
+
+  @override
+  Future<Employee> createFirstOffice(String name, String displayName) =>
+      _guard(() async {
+        final user = _user;
+        final result = await _rpc('create_first_office', params: {
+          'p_name': name.trim(),
+          'p_display_name': displayName.trim(),
+        }) as Map<String, dynamic>;
+        if (result['code'] == 'first_office_rate_limited') {
+          throw const CompanyException('Wait a minute before trying again.');
+        }
+        if (result['code'] == 'invalid_input') {
+          throw const CompanyException('Enter an office name and your name.');
+        }
+        final member = Employee.fromMap(result);
+        if (client.auth.currentUser?.id != user ||
+            member.authUserId != user ||
+            member.organizationId == null) {
+          throw const CompanyAccessException('Sign in again.');
+        }
+        return member;
+      });
+
   @override
   Future<void> updateOffice(
     Office office, {

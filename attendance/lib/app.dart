@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'config/app_theme.dart';
 import 'config/app_info.dart';
+import 'screens/login/first_office_screen.dart';
 import 'screens/login/password_setup_screen.dart';
 import 'screens/profile/whats_new_screen.dart';
 import 'screens/splash/launch_failure_screen.dart';
@@ -230,6 +231,7 @@ class _LaunchGateState extends State<_LaunchGate> {
         body: Center(child: CircularProgressIndicator()),
       ),
       AuthStatus.authenticated => const OfficeScope(child: AppShell()),
+      AuthStatus.onboarding => const FirstOfficeScreen(),
       _ => const LoginScreen(),
     };
   }

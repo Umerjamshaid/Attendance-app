@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added a disabled-by-default first-office pilot. Verified accounts can create
+  one Free office or join with a code. Account registration reuses the email
+  confirmation flow and is protected by CAPTCHA and sending limits.
+
 - Added server-side office and active-seat limits for capped plans. Pending
   invites do not reserve seats, and existing invite-only offices keep their
   grandfathered limits. New check-in evidence uses the office's retention

@@ -6,7 +6,13 @@ import '../services/employees_service.dart';
 import '../services/company_backend.dart';
 import '../services/preview_company_backend.dart';
 
-enum AuthStatus { authenticated, unauthenticated, authenticating, initial }
+enum AuthStatus {
+  authenticated,
+  onboarding,
+  unauthenticated,
+  authenticating,
+  initial,
+}
 
 class AuthProvider extends ChangeNotifier {
   final EmployeeService _employeeService;
@@ -153,15 +159,65 @@ class AuthProvider extends ChangeNotifier {
           : AuthStatus.authenticated;
       _error = null;
       if (user != null) _authLinkError = null;
+    } on FirstOfficeRequired {
+      if (_disposed || generation != _sessionGeneration) return;
+      _requireFirstOffice();
     } catch (e) {
       if (_disposed || generation != _sessionGeneration) return;
-      if (e is CompanyAccessException) _adopt(null);
-      _status = _currentUser == null
-          ? AuthStatus.unauthenticated
-          : AuthStatus.authenticated;
+      if (e is CompanyAccessException) {
+        _adopt(null);
+        _status = AuthStatus.unauthenticated;
+      } else if (_status != AuthStatus.onboarding) {
+        _status = _currentUser == null
+            ? AuthStatus.unauthenticated
+            : AuthStatus.authenticated;
+      }
       _error = e.toString();
     }
     notifyListeners();
+  }
+
+  void _requireFirstOffice() {
+    _adopt(null);
+    _status = AuthStatus.onboarding;
+    _error = null;
+    _authLinkError = null;
+  }
+
+  Future<void> createFirstOffice(String name, String displayName) =>
+      _completeFirstOffice(
+        (source) => source.createFirstOffice(name, displayName),
+      );
+
+  Future<void> joinFirstOffice(String code) => _completeFirstOffice((source) async {
+    final office = await source.redeemOfficeInviteCode(code);
+    return source.switchOffice(office);
+  });
+
+  Future<void> _completeFirstOffice(
+    Future<Employee> Function(CompanyBackend) complete,
+  ) async {
+    final source = _backend;
+    if (source == null ||
+        _changingOffice ||
+        _status != AuthStatus.onboarding ||
+        needsPasswordSetup) {
+      throw const CompanyException('First-office setup is unavailable.');
+    }
+    final generation = ++_sessionGeneration;
+    _changingOffice = true;
+    try {
+      final member = await complete(source);
+      if (_disposed || generation != _sessionGeneration || _backend != source) {
+        return;
+      }
+      _adopt(member);
+      _status = AuthStatus.authenticated;
+      _error = null;
+      notifyListeners();
+    } finally {
+      _changingOffice = false;
+    }
   }
 
   Future<void> enterPreview() async {
@@ -170,9 +226,13 @@ class AuthProvider extends ChangeNotifier {
     _backend = PreviewCompanyBackend();
     _scopedBackend = null;
     _accountBackend = null;
-    _adopt(await _backend!.restoreSession());
-    _status = AuthStatus.authenticated;
-    _error = null;
+    try {
+      _adopt(await _backend!.restoreSession());
+      _status = AuthStatus.authenticated;
+      _error = null;
+    } on FirstOfficeRequired {
+      _requireFirstOffice();
+    }
     notifyListeners();
   }
 
@@ -245,7 +305,7 @@ class AuthProvider extends ChangeNotifier {
     String? officeCode,
   }) async {
     if (_status == AuthStatus.authenticating) return false;
-    if (officeCode != null) ++_sessionGeneration;
+    ++_sessionGeneration;
     _status = AuthStatus.authenticating;
     _error = null;
     _authLinkError = null;
@@ -303,6 +363,10 @@ class AuthProvider extends ChangeNotifier {
 
       await prefs.setString('userId', employee.id);
 
+      notifyListeners();
+      return true;
+    } on FirstOfficeRequired {
+      _requireFirstOffice();
       notifyListeners();
       return true;
     } catch (e) {

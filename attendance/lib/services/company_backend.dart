@@ -18,6 +18,10 @@ class CompanyAccessException extends CompanyException {
   const CompanyAccessException(super.message);
 }
 
+class FirstOfficeRequired extends CompanyException {
+  const FirstOfficeRequired() : super('Set up your first office.');
+}
+
 /// Auth refused to send an invitation email because of a sending limit.
 class InvitationRateLimitException extends CompanyException {
   const InvitationRateLimitException()
@@ -42,6 +46,7 @@ class AttendancePolicy {
 /// Company integrations are injected; the private entrypoint keeps legacy services.
 abstract class CompanyBackend {
   NetworkStatus? get connectionStatus => null;
+  Uri? get ownerSignupPage => null;
   bool get supportsOffices => false;
   bool get supportsOfficeInviteCodes => false;
 
@@ -71,6 +76,8 @@ abstract class CompanyBackend {
       throw const CompanyException('Office switching is unavailable.');
   Future<String> createOffice(String name) async =>
       throw const CompanyException('Office creation is unavailable.');
+  Future<Employee> createFirstOffice(String name, String displayName) async =>
+      throw const CompanyException('First-office setup is unavailable.');
   Future<void> updateOffice(
     Office office, {
     String? name,

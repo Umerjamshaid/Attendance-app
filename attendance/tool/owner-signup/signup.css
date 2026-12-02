@@ -1,0 +1,14 @@
+:root { color-scheme: light dark; font: 100% system-ui, sans-serif; }
+body { margin: 0; background: Canvas; color: CanvasText; }
+main { width: min(calc(100% - 2.5rem), 26rem); margin: 12vh auto 2rem; }
+.brand { font-size: .875rem; font-weight: 650; }
+h1 { margin: .5rem 0 1.75rem; font-size: 2rem; line-height: 1.15; }
+label, input, button { display: block; }
+label { margin-bottom: .5rem; }
+input, button { box-sizing: border-box; width: 100%; font: inherit; padding: .75rem; min-height: 2.75rem; border: 1px solid GrayText; border-radius: .5rem; }
+input { background: Field; color: FieldText; }
+#challenge { margin: 1rem 0; }
+button { background: #00645d; border-color: transparent; color: white; font-weight: 650; }
+button:disabled { opacity: .6; }
+:focus-visible { outline: 2px solid Highlight; outline-offset: 3px; }
+#status { line-height: 1.5; }
