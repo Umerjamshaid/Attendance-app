@@ -125,6 +125,12 @@ class _Server {
       return json({'Key': path.split('/object/').last});
     }
     if (path.endsWith('/update_office_fields')) return json(null);
+    if (path.endsWith('/create_office')) {
+      return json({'code': 'P0001', 'message': 'office_count_limit'}, 400);
+    }
+    if (path.endsWith('/manage-employees')) {
+      return json({'code': 'office_employee_limit'}, 409);
+    }
     if (path.endsWith('/user')) {
       if (rejectPassword) {
         return json({'code': 'weak_password', 'msg': 'Test rejection'}, 422);
@@ -497,6 +503,46 @@ void main() {
     gate.complete();
     await tester.pump();
   });
+
+  test(
+    'office plan errors have readable messages for RPC and Edge calls',
+    () async {
+      final client = SupabaseClient(
+        'https://office-backend.example.invalid',
+        'test-publishable-key',
+        httpClient: MockClient(_Server().handle),
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+      );
+      addTearDown(client.dispose);
+      final root = SupabaseCompanyBackend(client);
+      final employee = await root.signIn(
+        'test@example.invalid',
+        'test-password',
+      );
+      final backend = root.forAccount(employee);
+
+      await expectLater(
+        backend.createOffice('Another office'),
+        throwsA(
+          isA<CompanyException>().having(
+            (error) => error.message,
+            'message',
+            'You have reached the office limit for your plan.',
+          ),
+        ),
+      );
+      await expectLater(
+        root.forOffice(employee).setEmployeeActive('SAME_CODE', true),
+        throwsA(
+          isA<CompanyException>().having(
+            (error) => error.message,
+            'message',
+            'This office has reached its active employee limit.',
+          ),
+        ),
+      );
+    },
+  );
 
   test('office actions send only the field being changed', () async {
     final server = _Server();

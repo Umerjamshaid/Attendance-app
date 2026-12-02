@@ -17,17 +17,25 @@ async function capture(path: string): Promise<Handler> {
 
 const manage = await capture('../manage-employees/index.ts');
 const submit = await capture('../submit-attendance/index.ts');
+const cleanup = await capture('../retention-cleanup/index.ts');
 
 interface Scenario {
   duplicateCode?: boolean;
   lookupFailure?: boolean;
-  invitation?: { id: string; employee_code: string; user_id: string | null };
+  invitation?: { id: string; employee_code: string; user_id: string | null; accepted_at?: string };
+  invitePlanError?: string;
+  insertPlanError?: string;
+  activationPlanError?: string;
   inviteError?: string;
   uploadStatus?: number;
   uploadDisconnect?: boolean;
   finalizeCode?: string;
+  finalizePlanError?: string;
   finalizeDisconnect?: boolean;
   claim?: boolean;
+  claimPlanError?: string;
+  existingCheckIn?: boolean;
+  expiredEvidence?: boolean;
   registeredUser?: boolean;
   multipleMemberships?: boolean;
   wrongOffice?: boolean;
@@ -36,11 +44,13 @@ interface Scenario {
 /** Exercises a real handler against isolated Auth, Data and Storage HTTP responses. */
 async function run(handler: Handler, scenario: Scenario, input: Record<string, unknown>) {
   const fetch = globalThis.fetch;
-  const keys = ['SUPABASE_URL', 'SUPABASE_SECRET_KEY'];
+  const keys = ['SUPABASE_URL', 'SUPABASE_SECRET_KEY', 'CRON_SECRET'];
   const previous = keys.map((key) => Deno.env.get(key));
   Deno.env.set(keys[0], 'https://backend.example.invalid');
   Deno.env.set(keys[1], 'test-only-key');
+  Deno.env.set(keys[2], 'test-only-cron-secret');
   const calls: { url: URL; method: string }[] = [];
+  let evidenceRead = false;
   globalThis.fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     assert.equal(url.origin, 'https://backend.example.invalid');
@@ -72,12 +82,31 @@ async function run(handler: Handler, scenario: Scenario, input: Record<string, u
       case '/rest/v1/employee_invitations':
         data = method === 'GET' ? (scenario.invitation ? [scenario.invitation] : []) : { id: 'invitation', user_id: null };
         if (method === 'PATCH') { status = 204; data = null; }
+        if (method === 'POST' && scenario.insertPlanError) {
+          status = 400; data = { code: 'P0001', message: scenario.insertPlanError };
+        }
         break;
-      case '/rest/v1/check_ins': data = []; break;
-      case '/rest/v1/rpc/claim_submission': data = scenario.claim ?? true; break;
+      case '/rest/v1/rpc/assert_office_invite_capacity':
+        if (scenario.invitePlanError) {
+          status = 400; data = { code: 'P0001', message: scenario.invitePlanError };
+        } else data = null;
+        break;
+      case '/rest/v1/rpc/set_employee_active':
+        if (scenario.activationPlanError) {
+          status = 400; data = { code: 'P0001', message: scenario.activationPlanError };
+        } else data = null;
+        break;
+      case '/rest/v1/check_ins': data = scenario.existingCheckIn ? [{ id: 'saved' }] : []; break;
+      case '/rest/v1/rpc/claim_submission':
+        if (scenario.claimPlanError) {
+          status = 400; data = { code: 'P0001', message: scenario.claimPlanError };
+        } else data = scenario.claim ?? true;
+        break;
       case '/rest/v1/rpc/finalize_check_in':
         if (scenario.finalizeDisconnect) throw new TypeError('Test lost connection');
-        if (scenario.finalizeCode) {
+        if (scenario.finalizePlanError) {
+          status = 400; data = { code: 'P0001', message: scenario.finalizePlanError };
+        } else if (scenario.finalizeCode) {
           status = scenario.finalizeCode === 'PGRST003' ? 504 : 400;
           data = { code: scenario.finalizeCode, message: scenario.finalizeCode === 'P0001' ? 'window_closed' : 'Test failure' };
         } else data = { id: 'saved' };
@@ -85,6 +114,15 @@ async function run(handler: Handler, scenario: Scenario, input: Record<string, u
       case '/rest/v1/rpc/complete_employee_invitation': data = null; break;
       case '/rest/v1/rpc/invitation_user': data = scenario.registeredUser ? user : null; break;
       case '/rest/v1/submission_attempts': status = 204; data = null; break;
+      case '/rest/v1/attendance_evidence':
+        if (method === 'DELETE') { status = 204; data = null; }
+        else {
+          data = !evidenceRead && scenario.expiredEvidence ? [{ check_in_id: requestId, photo_path: 'test/expired' }] : [];
+          evidenceRead = true;
+        }
+        break;
+      case '/rest/v1/rpc/orphaned_media': data = []; break;
+      case '/storage/v1/object/attendance-evidence': data = []; break;
       default:
         assert.ok(url.pathname.startsWith('/storage/v1/object/attendance-evidence/'));
         if (scenario.uploadDisconnect) throw new TypeError('Test lost connection');
@@ -99,7 +137,9 @@ async function run(handler: Handler, scenario: Scenario, input: Record<string, u
   };
   try {
     const response = await handler(new Request('https://function.example.invalid', {
-      method: 'POST', headers: { Authorization: 'Bearer test-token' }, body: JSON.stringify(input),
+      method: 'POST',
+      headers: { Authorization: handler === cleanup ? 'Bearer test-only-cron-secret' : 'Bearer test-token' },
+      body: JSON.stringify(input),
     }));
     return { response, data: await response.json(), calls };
   } finally {
@@ -109,6 +149,89 @@ async function run(handler: Handler, scenario: Scenario, input: Record<string, u
 }
 
 const invite = { action: 'invite', employee_code: 'EMP001', email: 'employee@example.invalid', name: 'Employee', department: 'Engineering' };
+const checkIn = () => ({
+  request_id: requestId, latitude: 24, longitude: 67, accuracy: 5,
+  captured_at: new Date().toISOString(), installation_id: '40000000-0000-4000-8000-000000000001',
+  device_model: 'Test phone', platform: 'android',
+  image: btoa(String.fromCharCode(137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0)),
+});
+
+Deno.test('a full office does not send or reserve an email invitation', async () => {
+  for (const invitation of [undefined, { id: 'pending', employee_code: 'EMP001', user_id: null }]) {
+    const result = await run(manage, { invitation, invitePlanError: 'office_employee_limit' }, invite);
+    assert.equal(result.response.status, 409);
+    assert.deepEqual(result.data, { code: 'office_employee_limit' });
+    assert.ok(!result.calls.some(({ method, url }) =>
+      method === 'POST' && (url.pathname.endsWith('/invite') || url.pathname.endsWith('/employee_invitations'))));
+  }
+  const race = await run(manage, { insertPlanError: 'office_employee_limit' }, invite);
+  assert.deepEqual(race.data, { code: 'office_employee_limit' });
+  assert.ok(!race.calls.some(({ url }) => url.pathname.endsWith('/invite')));
+  const retry = await run(manage, {}, invite);
+  assert.equal(retry.response.status, 200);
+  assert.equal(retry.data.email_sent, true);
+});
+
+Deno.test('an accepted email invitation retry remains idempotent at capacity', async () => {
+  const result = await run(manage, {
+    invitePlanError: 'office_employee_limit',
+    invitation: { id: 'saved', employee_code: 'EMP001', user_id: user, accepted_at: new Date().toISOString() },
+  }, invite);
+  assert.equal(result.response.status, 200);
+  assert.equal(result.data.email_sent, false);
+  assert.ok(!result.calls.some(({ url }) => url.pathname.endsWith('/assert_office_invite_capacity')));
+});
+
+Deno.test('activation returns plan errors without erasing existing authorization errors', async () => {
+  const input = { action: 'set_active', employee_code: 'EMP001', active: true };
+  for (const code of ['office_employee_limit', 'office_admin_limit']) {
+    const blocked = await run(manage, { activationPlanError: code }, input);
+    assert.equal(blocked.response.status, 409);
+    assert.deepEqual(blocked.data, { code });
+  }
+  const retry = await run(manage, {}, input);
+  assert.equal(retry.response.status, 200);
+  const protectedAdmin = await run(manage, { activationPlanError: 'last_admin' }, { ...input, active: false });
+  assert.equal(protectedAdmin.response.status, 403);
+  assert.deepEqual(protectedAdmin.data, { code: 'last_admin' });
+});
+
+Deno.test('inactive subscription stops upload; finalization rejection releases the lease', async () => {
+  const blocked = await run(submit, { claimPlanError: 'office_subscription_inactive' }, checkIn());
+  assert.equal(blocked.response.status, 403);
+  assert.deepEqual(blocked.data, { code: 'office_subscription_inactive' });
+  assert.ok(!blocked.calls.some(({ url }) => url.pathname.includes('/storage/')));
+  const aborted = await run(submit, { finalizePlanError: 'office_subscription_inactive' }, checkIn());
+  assert.equal(aborted.response.status, 403);
+  assert.deepEqual(aborted.data, { code: 'office_subscription_inactive' });
+  assert.ok(aborted.calls.some(({ method, url }) => method === 'DELETE' && url.pathname.endsWith('/submission_attempts')));
+  const recovery = await run(submit, { claimPlanError: 'office_subscription_inactive', existingCheckIn: true }, checkIn());
+  assert.equal(recovery.response.status, 200);
+  assert.ok(!recovery.calls.some(({ url }) => url.pathname.endsWith('/claim_submission')));
+});
+
+Deno.test('a missing office plan fails closed without writing an invite or uploading evidence', async () => {
+  const blockedInvite = await run(manage, { invitePlanError: 'office_plan_unavailable' }, invite);
+  const blockedCheckIn = await run(submit, { claimPlanError: 'office_plan_unavailable' }, checkIn());
+  for (const result of [blockedInvite, blockedCheckIn]) {
+    assert.equal(result.response.status, 503);
+    assert.deepEqual(result.data, { code: 'office_plan_unavailable' });
+    assert.ok(!result.calls.some(({ url }) => url.pathname.includes('/storage/') || url.pathname.endsWith('/invite')));
+  }
+});
+
+Deno.test('retention cleanup uses stored evidence deadlines and removes only the expired batch', async () => {
+  const result = await run(cleanup, { expiredEvidence: true }, {});
+  assert.equal(result.response.status, 200);
+  assert.deepEqual(result.data, { ok: true, removed: 1 });
+  const reads = result.calls.filter(({ url, method }) =>
+    url.pathname.endsWith('/attendance_evidence') && method === 'GET');
+  assert.equal(reads.length, 2);
+  assert.ok(reads.every(({ url }) => url.searchParams.get('expires_at')?.startsWith('lte.') && !url.searchParams.has('created_at')));
+  const deleted = result.calls.find(({ url, method }) => url.pathname.endsWith('/attendance_evidence') && method === 'DELETE');
+  assert.equal(deleted?.url.searchParams.get('check_in_id'), `in.(${requestId})`);
+  assert.ok(result.calls.some(({ url, method }) => url.pathname === '/storage/v1/object/attendance-evidence' && method === 'DELETE'));
+});
 
 Deno.test('duplicate employee code is rejected before insertion or email delivery', async () => {
   const result = await run(manage, { duplicateCode: true }, invite);
@@ -166,12 +289,7 @@ for (const [name, scenario, released] of [
   ['existing photo can be finalized', { uploadStatus: 409 }, false],
 ] as const) {
   Deno.test(`submission lease handling: ${name}`, async () => {
-    const result = await run(submit, scenario, {
-      request_id: requestId, latitude: 24, longitude: 67, accuracy: 5,
-      captured_at: new Date().toISOString(), installation_id: '40000000-0000-4000-8000-000000000001',
-      device_model: 'Test phone', platform: 'android',
-      image: btoa(String.fromCharCode(137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0)),
-    });
+    const result = await run(submit, scenario, checkIn());
     const deletions = result.calls.filter(({ url, method }) => url.pathname.endsWith('/submission_attempts') && method === 'DELETE');
     assert.equal(deletions.length, released ? 1 : 0);
     for (const { url } of deletions) {

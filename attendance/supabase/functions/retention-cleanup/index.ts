@@ -7,6 +7,7 @@ async function retentionCleanup(req: Request) {
   const db = adminClient();
   let removed = 0;
   while (true) {
+    // New evidence has its plan-specific deadline set at creation.
     const { data, error } = await db.from('attendance_evidence').select('check_in_id,photo_path').lte('expires_at', new Date().toISOString()).limit(100);
     if (error) throw error;
     if (!data.length) break;

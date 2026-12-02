@@ -2,6 +2,22 @@ import { createClient, SupabaseClient } from 'npm:@supabase/supabase-js@2.119.0'
 import { ApiError, uuid } from './validation.ts';
 export { ApiError } from './validation.ts';
 
+/** Only database-owned plan codes are safe to return to a client. */
+export function planLimitError(error: unknown): ApiError | undefined {
+  if (!error || typeof error !== 'object' || !('code' in error) ||
+    error.code !== 'P0001' || !('message' in error)) return;
+  switch (error.message) {
+    case 'office_employee_limit':
+    case 'office_admin_limit':
+    case 'office_count_limit':
+      return new ApiError(409, error.message);
+    case 'office_subscription_inactive':
+      return new ApiError(403, error.message);
+    case 'office_plan_unavailable':
+      return new ApiError(503, error.message);
+  }
+}
+
 const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
 /** Creates an unpersisted server client; credentials never enter the public app. */
 export function adminClient(): SupabaseClient {
@@ -58,10 +74,10 @@ export function handle(action: (req: Request, input: Record<string, unknown>) =>
     if (req.method !== 'POST') return new Response(JSON.stringify({ code: 'method_not_allowed' }), { status: 405, headers });
     try { return new Response(JSON.stringify(await action(req, await body(req))), { headers }); }
     catch (error) {
-      const known = error instanceof ApiError;
-      const code = known ? error.code : 'server_error';
+      const known = error instanceof ApiError ? error : planLimitError(error);
+      const code = known?.code ?? 'server_error';
       console.error(JSON.stringify({ event: 'request_failed', code }));
-      return new Response(JSON.stringify({ code }), { status: known ? error.status : 500, headers });
+      return new Response(JSON.stringify({ code }), { status: known?.status ?? 500, headers });
     }
   };
 }

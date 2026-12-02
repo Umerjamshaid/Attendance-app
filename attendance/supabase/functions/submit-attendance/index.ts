@@ -57,8 +57,8 @@ async function submitAttendance(req: Request, input: Record<string, unknown>) {
   } catch (error) {
     await releaseFailedAttempt(db, membership.organization_id, user.id, requestId, error);
     if (error && typeof error === 'object' && 'code' in error && error.code === 'P0001' && 'message' in error) {
-      if (String(error.message).includes('window_closed')) throw new ApiError(403, 'window_closed');
-      if (String(error.message).includes('inactive')) throw new ApiError(403, 'inactive');
+      if (error.message === 'window_closed') throw new ApiError(403, 'window_closed');
+      if (error.message === 'inactive') throw new ApiError(403, 'inactive');
     }
     throw error;
   }

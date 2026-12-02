@@ -2,9 +2,13 @@
 
 ## Unreleased
 
+- Added server-side office and active-seat limits for capped plans. Pending
+  invites do not reserve seats, and existing invite-only offices keep their
+  grandfathered limits. New check-in evidence uses the office's retention
+  policy at submission. These changes have not been deployed.
+
 - Prepared the office plan and subscription schema with owner-only usage
-  totals. Existing and newly created invite-only offices retain their
-  current behavior. No limits, pricing, or signup changes are active.
+  totals. No paid plans or public signup are enabled.
 
 - Prepared a migration that removes direct API-role grants from the hosted
   RLS event-trigger helper without changing office RPCs. Added Phase 0

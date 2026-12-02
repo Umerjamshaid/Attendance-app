@@ -1,4 +1,4 @@
-import { actor, handle, ApiError } from '../_shared/server.ts';
+import { actor, handle, ApiError, planLimitError } from '../_shared/server.ts';
 import { text } from '../_shared/validation.ts';
 
 /** Invites employees or changes active access after verifying the company admin. */
@@ -8,7 +8,7 @@ async function manageEmployees(req: Request, input: Record<string, unknown>) {
   if (input.action === 'set_active') {
     if (typeof input.active !== 'boolean') throw new ApiError(400, 'invalid_input');
     const { error } = await db.rpc('set_employee_active', { p_actor: user.id, p_organization: membership.organization_id, p_code: code, p_active: input.active });
-    if (error) throw new ApiError(403, error.message.includes('last_admin') ? 'last_admin' : 'forbidden');
+    if (error) throw planLimitError(error) ?? new ApiError(403, error.message.includes('last_admin') ? 'last_admin' : 'forbidden');
     return { ok: true };
   }
   if (input.action !== 'invite') throw new ApiError(400, 'invalid_input');
@@ -23,8 +23,14 @@ async function manageEmployees(req: Request, input: Record<string, unknown>) {
     const { data: member, error: memberError } = await db.from('memberships').select('user_id').eq('organization_id', membership.organization_id).eq('employee_code', code).maybeSingle();
     if (memberError) throw memberError;
     if (member) throw new ApiError(409, 'duplicate_employee');
+  }
+  if (!invitation?.accepted_at) {
+    const { error } = await db.rpc('assert_office_invite_capacity', { p_organization: membership.organization_id });
+    if (error) throw error;
+  }
+  if (!invitation) {
     const { data, error } = await db.from('employee_invitations').insert({ organization_id: membership.organization_id, invited_by: user.id, email, name, employee_code: code, department }).select().single();
-    if (error) throw new ApiError(409, 'duplicate_employee');
+    if (error) throw planLimitError(error) ?? new ApiError(409, 'duplicate_employee');
     invitation = data;
   }
   let userId = invitation.user_id as string | null;

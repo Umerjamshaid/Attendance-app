@@ -16,6 +16,16 @@ import 'company_backend.dart';
 import 'network_status.dart';
 import 'profile_media.dart';
 
+const _officePlanErrors = {
+  'office_employee_limit': 'This office has reached its active employee limit.',
+  'office_admin_limit': 'This office has reached its active admin limit.',
+  'office_count_limit': 'You have reached the office limit for your plan.',
+  'office_subscription_inactive':
+      'Check-ins are paused for this office. Contact your office owner.',
+  'office_plan_unavailable':
+      'The office plan is temporarily unavailable. Try again later.',
+};
+
 class _OfficeSession {
   _OfficeSession(this.preferences, this.connection)
     : passwordRecoverySession = preferences?.getString(_recoveryKey);
@@ -244,6 +254,8 @@ class SupabaseCompanyBackend extends CompanyBackend {
         );
       }
       if (error.code == 'P0001') {
+        final planMessage = _officePlanErrors[error.message];
+        if (planMessage != null) throw CompanyException(planMessage);
         throw CompanyException(switch (error.message) {
           'inactive' =>
             'Your access to this office is inactive. Refresh your offices.',
@@ -272,6 +284,8 @@ class SupabaseCompanyBackend extends CompanyBackend {
       if (error.status == 429 && code == 'invitation_rate_limited') {
         throw const InvitationRateLimitException();
       }
+      final planMessage = _officePlanErrors[code];
+      if (planMessage != null) throw CompanyException(planMessage);
       throw CompanyException(switch (code) {
         'window_closed' => 'The attendance window is closed.',
         'inactive' => 'Your company access is inactive. Contact an admin.',
