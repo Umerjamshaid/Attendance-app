@@ -559,6 +559,96 @@ assert.deepEqual(await usageFor(otherCompany), []);
 assert.equal(await value('select count(*)::int as value from public.organization_subscriptions'), 0);
 await db.exec('rollback');
 
+// Use a dedicated capped office; the preceding suite exercises Grandfathered behavior.
+const capped = '71000000-0000-4000-8000-000000000001';
+const cappedUser = (n) => `72000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const cappedOwner = cappedUser(0);
+await db.exec(`
+  insert into auth.users(id,email) values ${Array.from({length: 7}, (_, n) =>
+    `('${cappedUser(n)}','cap-${n}@example.invalid')`).join(',')};
+  insert into public.organizations(id,name,window_mode,created_by) values ('${capped}','Capped office','always','${cappedOwner}');
+  update public.organization_subscriptions set plan_code='free' where organization_id='${capped}';
+  insert into public.memberships (organization_id,user_id,employee_code,role,active) values
+    ('${capped}','${cappedOwner}','CAP-ADMIN','admin',true),
+    ${[1, 2, 3, 4, 5].map((n) => `('${capped}','${cappedUser(n)}','CAP${n}','employee',${n < 5})`).join(',')};
+  insert into public.profiles(user_id,name) values ('${cappedOwner}','Capped owner');
+  insert into public.user_office_preferences(user_id,active_organization_id) values ('${cappedOwner}','${capped}');
+`);
+const assertInviteCapacity = `select public.assert_office_invite_capacity('${capped}')`;
+const changeAccess = (code, active) =>
+  `select public.set_employee_active('${cappedOwner}','${capped}','${code}',${active})`;
+const issueCappedCode = `select public.create_office_invite_code('${capped}','cap-6@example.invalid','Capped hire','CAP6','Engineering') as value`;
+const promote = `select public.set_office_role('${capped}','${cappedUser(1)}','admin')`;
+await role('authenticated', cappedOwner);
+const pendingCode = await value(issueCappedCode);
+await assert.rejects(db.exec(promote), /office_admin_limit/);
+await assert.rejects(db.exec("select public.create_office('Too many offices')"), /office_count_limit/);
+await assert.rejects(db.exec(assertInviteCapacity), { code: '42501' });
+
+await role('service_role');
+await db.exec(assertInviteCapacity);
+await db.exec(changeAccess('CAP5', true));
+await db.exec(changeAccess('CAP5', true));
+await assert.rejects(db.exec(assertInviteCapacity), /office_employee_limit/);
+await assert.rejects(db.exec(`
+  insert into public.employee_invitations(organization_id,email,employee_code,name,department,invited_by)
+  values('${capped}','cap-6@example.invalid','CAP6','Capped hire','Engineering','${cappedOwner}')
+`), /office_employee_limit/);
+await role('authenticated', cappedOwner);
+await assert.rejects(db.exec(issueCappedCode), /office_employee_limit/);
+await role('authenticated', cappedUser(6));
+await assert.rejects(db.exec(redeemOfficeCode(pendingCode)), /office_employee_limit/);
+await role('service_role');
+await db.exec(changeAccess('CAP5', false));
+await role('authenticated', cappedUser(6));
+assert.equal(await value(redeemOfficeCode(pendingCode)), capped, 'blocked code was not consumed');
+await role('service_role');
+await assert.rejects(db.exec(changeAccess('CAP5', true)), /office_employee_limit/);
+
+await role('postgres');
+await db.exec("update public.plans set max_admins=2, max_offices_per_owner=2 where code='free'");
+await role('authenticated', cappedOwner);
+await db.exec(promote);
+assert.ok(await value("select public.create_office('Room for a second office') as value"));
+await role('postgres');
+await db.exec("update public.plans set max_admins=1, max_offices_per_owner=1 where code='free'");
+
+const cappedRequest = '73000000-0000-4000-8000-000000000001';
+const nextRequest = '73000000-0000-4000-8000-000000000002';
+const cappedPhoto = `${capped}/${cappedOwner}/${cappedRequest}`;
+const claimCapped = (requestId) =>
+  `select public.claim_submission('${capped}','${cappedOwner}','${requestId}') as value`;
+const saveCapped = (requestId, photo) =>
+  `select public.finalize_check_in('${capped}','${cappedOwner}','${requestId}',now(),'Test phone','${photo}',24,67,5,'${installation}','android') as value`;
+await db.exec(`
+  insert into storage.objects(bucket_id,name) values ('attendance-evidence','${cappedPhoto}'),
+    ('attendance-evidence','${capped}/${cappedOwner}/${nextRequest}');
+  update public.organization_subscriptions set status='past_due',current_period_end=now()-interval '6 days'
+    where organization_id='${capped}';
+`);
+await role('service_role');
+assert.equal(await value(claimCapped(cappedRequest)), true);
+const cappedCheckIn = await value(saveCapped(cappedRequest, cappedPhoto));
+await db.exec(`update public.organization_subscriptions set current_period_end=now()-interval '8 days' where organization_id='${capped}'`);
+await assert.rejects(db.exec(claimCapped(nextRequest)), /office_subscription_inactive/);
+await assert.rejects(db.exec(saveCapped(nextRequest, `${capped}/${cappedOwner}/${nextRequest}`)), /office_subscription_inactive/);
+assert.equal((await value(saveCapped(cappedRequest, cappedPhoto))).id, cappedCheckIn.id);
+await db.exec(`update public.organization_subscriptions set current_period_end=null where organization_id='${capped}'`);
+await assert.rejects(db.exec(claimCapped(nextRequest)), /office_subscription_inactive/);
+await db.exec(`update public.organization_subscriptions set status='canceled' where organization_id='${capped}'`);
+await assert.rejects(db.exec(claimCapped(nextRequest)), /office_subscription_inactive/);
+await db.exec(`update public.organization_subscriptions set status='active', plan_code='grandfathered' where organization_id='${capped}'`);
+assert.equal(await value(claimCapped(nextRequest)), true);
+const nextCheckIn = await value(saveCapped(nextRequest, `${capped}/${cappedOwner}/${nextRequest}`));
+const evidenceDays = (id) => value(`
+  select extract(epoch from (e.expires_at-c.received_at))::int / 86400 as value
+  from public.attendance_evidence e join public.check_ins c on c.id=e.check_in_id
+  where c.id='${id}'`);
+assert.equal(await evidenceDays(cappedCheckIn.id), 30, 'existing expiry remains fixed on a plan change');
+assert.equal(await evidenceDays(nextCheckIn.id), 90);
+await db.exec('reset role');
+console.log('PASS: office caps, seat caps, grace period, idempotent check-ins, and per-plan evidence retention');
+
 // The normal migration sweep tested an installation without the hosted helper.
 const hardening = migrations.find((name) => name.endsWith('_restrict_rls_event_trigger_execute.sql'));
 const hardeningSql = await readFile(new URL(`../supabase/migrations/${hardening}`, import.meta.url), 'utf8');
