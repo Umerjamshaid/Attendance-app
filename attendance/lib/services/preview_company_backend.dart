@@ -8,11 +8,20 @@ import 'company_backend.dart';
 
 /// No network client, persistent writes, camera, or location access in previews.
 class _PreviewOffices {
+  _PreviewOffices(this.waiting);
+  bool waiting;
   String active = 'preview-studio';
+  Office? created;
+  String? displayName;
 }
 
 class PreviewCompanyBackend extends CompanyBackend {
-  PreviewCompanyBackend({this.available = true}) : _offices = _PreviewOffices();
+  PreviewCompanyBackend({
+    this.available = true,
+    bool firstOfficePreview = const bool.fromEnvironment(
+      'ATTENDANCE_PREVIEW_FIRST_OFFICE',
+    ),
+  }) : _offices = _PreviewOffices(available && firstOfficePreview);
   PreviewCompanyBackend._scoped(this.available, this._offices, this._officeId);
   static const _role = bool.fromEnvironment('ATTENDANCE_PREVIEW_ADMIN')
       ? 'admin'
@@ -30,9 +39,10 @@ class PreviewCompanyBackend extends CompanyBackend {
   );
   @override
   Future<List<Office>> offices() async => available
-      ? const [
-          Office(id: 'preview-studio', name: 'Design Studio', role: _role),
-          Office(id: 'preview-hub', name: 'City Hub', role: _role),
+      ? [
+          const Office(id: 'preview-studio', name: 'Design Studio', role: _role),
+          const Office(id: 'preview-hub', name: 'City Hub', role: _role),
+          ?_offices.created,
         ]
       : [];
   @override
@@ -66,20 +76,43 @@ class PreviewCompanyBackend extends CompanyBackend {
   Employee get _employee => Employee(
     authUserId: 'preview-user',
     organizationId: _officeId ?? _offices.active,
-    officeName: (_officeId ?? _offices.active) == 'preview-studio'
-        ? 'Design Studio'
-        : 'City Hub',
+    officeName: switch (_officeId ?? _offices.active) {
+      'preview-studio' => 'Design Studio',
+      'preview-created' => _offices.created?.name,
+      _ => 'City Hub',
+    },
     id: 'DEMO001',
-    name: 'Alex Morgan',
+    name: _offices.displayName ?? 'Alex Morgan',
     email: 'alex@example.com',
-    role: _role,
+    role: (_officeId ?? _offices.active) == 'preview-created' ? 'admin' : _role,
     department: 'Product',
     time: '',
     headline: 'Building a better workday',
     chips: ['Teamwork', 'Design'],
   );
   @override
-  Future<Employee?> restoreSession() async => available ? _employee : null;
+  Future<Employee?> restoreSession() async {
+    if (_offices.waiting) throw const FirstOfficeRequired();
+    return available ? _employee : null;
+  }
+  @override
+  Future<Employee> createFirstOffice(String name, String displayName) async {
+    if (!_offices.waiting) throw readOnly;
+    _offices.created = Office(id: 'preview-created', name: name.trim(), role: 'admin');
+    _offices.displayName = displayName.trim();
+    _offices.active = 'preview-created';
+    _offices.waiting = false;
+    return _employee;
+  }
+  @override
+  Future<String> redeemOfficeInviteCode(String code) async {
+    if (!_offices.waiting || code.replaceAll(RegExp(r'[\s-]'), '').toUpperCase() !=
+        'DEMA2345DEMA2345') {
+      throw const CompanyException('This office code is not valid.');
+    }
+    _offices.waiting = false;
+    return 'preview-studio';
+  }
   @override
   Future<Employee> signIn(String email, String password) async =>
       throw unavailable;

@@ -649,6 +649,61 @@ assert.equal(await evidenceDays(nextCheckIn.id), 90);
 await db.exec('reset role');
 console.log('PASS: office caps, seat caps, grace period, idempotent check-ins, and per-plan evidence retention');
 
+const firstOwner = '23000000-0000-4000-8000-000000000001';
+const unverified = '23000000-0000-4000-8000-000000000002';
+const createFirst = "select public.create_first_office(' Small Office ', ' Sam Owner ') as value";
+const firstAvailable = 'select public.first_office_available() as value';
+const reserveSignup = (email, token) =>
+  `select public.reserve_self_serve_signup('${email}', '${token}') as value`;
+await db.exec(`insert into auth.users (id,email,email_confirmed_at) values
+  ('${firstOwner}','first@example.invalid',now()), ('${unverified}','unconfirmed@example.invalid',null)`);
+await role('authenticated', firstOwner);
+assert.equal(await value(firstAvailable), false, 'onboarding starts disabled');
+await assert.rejects(db.exec(createFirst), /first_office_unavailable/);
+await denied(reserveSignup('first@example.invalid', 'test-token'));
+await role('service_role');
+assert.equal(await value(reserveSignup('first@example.invalid', 'test-token')), 'signup_unavailable');
+await db.exec('reset role');
+await db.exec('update attendance_internal.self_serve_settings set enabled = true');
+await role('anon');
+await denied(createFirst);
+await role('authenticated', unverified);
+assert.equal(await value(firstAvailable), false);
+await assert.rejects(db.exec(createFirst), /first_office_unavailable/);
+await role('authenticated', employee);
+assert.equal(await value(firstAvailable), false, 'existing membership cannot use first-office setup');
+await role('authenticated', firstOwner);
+assert.equal(await value(firstAvailable), true);
+assert.equal((await value("select public.create_first_office(null, 'Sam') as value")).code, 'invalid_input');
+assert.equal((await value(createFirst)).code, 'first_office_rate_limited');
+await db.exec('reset role');
+await db.exec("update attendance_internal.first_office_attempts set attempted_at = now() - interval '2 minutes'");
+await role('authenticated', firstOwner);
+const firstContext = await value(createFirst);
+assert.equal(firstContext.role, 'admin');
+assert.equal(firstContext.name, 'Sam Owner');
+assert.equal(firstContext.officeName, 'Small Office');
+assert.equal((await value('select public.resolve_office_context() as value')).organizationId, firstContext.organizationId);
+assert.equal(await planFor(firstContext.organizationId), 'free');
+assert.equal(await value(firstAvailable), false);
+await assert.rejects(db.exec(createFirst), /first_office_unavailable/);
+await assert.rejects(db.exec("select public.create_office('Second office')"), /office_count_limit/);
+await role('service_role');
+assert.equal(await value(reserveSignup('test@example.invalid', 'test-token')), 'reserved');
+assert.equal(await value(reserveSignup('different@example.invalid', 'test-token')), 'captcha_required');
+assert.equal(await value(reserveSignup('TEST@example.invalid', 'different-token')), 'signup_rate_limited');
+for (let i = 1; i < 10; i++) {
+  assert.equal(await value(reserveSignup(`pilot-${i}@example.invalid`, `token-${i}`)), 'reserved');
+}
+assert.equal(await value(reserveSignup('overflow@example.invalid', 'overflow-token')), 'signup_rate_limited');
+await db.exec('reset role');
+await db.exec("update attendance_internal.signup_requests set requested_at = now() - interval '61 minutes'");
+await role('service_role');
+assert.equal(await value(reserveSignup('test@example.invalid', 'fresh-token')), 'reserved');
+await db.exec('reset role');
+await db.exec('update attendance_internal.self_serve_settings set enabled = false');
+console.log('PASS: gated first-office enrollment, verification, owner scope, Free limits, and signup rate limits');
+
 // The normal migration sweep tested an installation without the hosted helper.
 const hardening = migrations.find((name) => name.endsWith('_restrict_rls_event_trigger_execute.sql'));
 const hardeningSql = await readFile(new URL(`../supabase/migrations/${hardening}`, import.meta.url), 'utf8');

@@ -30,3 +30,7 @@ verify_jwt = false
 
 [functions.retention-cleanup]
 verify_jwt = false
+
+[functions.request-owner-signup]
+# No session exists yet. The handler requires a valid, single-use Turnstile token.
+verify_jwt = false

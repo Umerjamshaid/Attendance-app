@@ -36,6 +36,8 @@ Future<void> _recover(SupabaseClient client) async {
 }
 
 class _Server {
+  bool noMembership = false;
+  bool onboardingEnabled = false;
   String active = _a;
   String profileName = 'Global profile';
   bool loseSwitchResponse = false, failRestore = false;
@@ -175,7 +177,19 @@ class _Server {
       if (failRestore) {
         return json({'code': 'XX000', 'message': 'Test outage'}, 503);
       }
-      return json(employee(active));
+      return json(noMembership ? null : employee(active));
+    }
+    if (path.endsWith('/first_office_available')) {
+      return json(onboardingEnabled);
+    }
+    if (path.endsWith('/create_first_office')) {
+      final values = jsonDecode(request.body) as Map;
+      noMembership = false;
+      return json({
+        ...employee(active),
+        'name': values['p_display_name'],
+        'officeName': values['p_name'],
+      });
     }
     if (path.endsWith('/switch_office')) {
       active = (jsonDecode(request.body) as Map)['p_organization'] as String;
@@ -543,6 +557,38 @@ void main() {
       );
     },
   );
+
+  test('verified no-office sign-in keeps its session and becomes an owner', () async {
+    final server = _Server()
+      ..noMembership = true
+      ..onboardingEnabled = true;
+    final client = SupabaseClient(
+      'https://office-backend.example.invalid',
+      'test-publishable-key',
+      httpClient: MockClient(server.handle),
+      authOptions: const AuthClientOptions(autoRefreshToken: false),
+    );
+    addTearDown(client.dispose);
+    final backend = SupabaseCompanyBackend(
+      client,
+      ownerSignupPage: Uri.parse('https://signup.example.invalid'),
+    );
+    final auth = AuthProvider(backend: backend);
+    addTearDown(auth.dispose);
+    await auth.refreshSession();
+    expect(
+      await auth.login('test@example.invalid', password: 'test-password'),
+      isTrue,
+    );
+    expect(auth.status, AuthStatus.onboarding);
+    expect(auth.currentUser, isNull);
+    expect(client.auth.currentSession, isNotNull);
+    await auth.createFirstOffice(' Studio ', ' Sam ');
+    expect(auth.currentUser?.officeName, 'Studio');
+    expect(auth.currentUser?.name, 'Sam');
+    expect(auth.currentUser?.isAdmin, isTrue);
+    expect(auth.isAuthenticated, isTrue);
+  });
 
   test('office actions send only the field being changed', () async {
     final server = _Server();

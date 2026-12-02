@@ -18,6 +18,7 @@ async function capture(path: string): Promise<Handler> {
 const manage = await capture('../manage-employees/index.ts');
 const submit = await capture('../submit-attendance/index.ts');
 const cleanup = await capture('../retention-cleanup/index.ts');
+const signup = await capture('../request-owner-signup/index.ts');
 
 interface Scenario {
   duplicateCode?: boolean;
@@ -39,23 +40,37 @@ interface Scenario {
   registeredUser?: boolean;
   multipleMemberships?: boolean;
   wrongOffice?: boolean;
+  challenge?: object;
+  signupReservation?: string;
+  noSignupSecret?: boolean;
 }
 
 /** Exercises a real handler against isolated Auth, Data and Storage HTTP responses. */
 async function run(handler: Handler, scenario: Scenario, input: Record<string, unknown>) {
   const fetch = globalThis.fetch;
-  const keys = ['SUPABASE_URL', 'SUPABASE_SECRET_KEY', 'CRON_SECRET'];
+  const keys = ['SUPABASE_URL', 'SUPABASE_SECRET_KEY', 'CRON_SECRET',
+    'OWNER_SIGNUP_TURNSTILE_SECRET', 'OWNER_SIGNUP_HOSTNAME'];
   const previous = keys.map((key) => Deno.env.get(key));
   Deno.env.set(keys[0], 'https://backend.example.invalid');
   Deno.env.set(keys[1], 'test-only-key');
   Deno.env.set(keys[2], 'test-only-cron-secret');
+  if (scenario.noSignupSecret) Deno.env.delete(keys[3]);
+  else Deno.env.set(keys[3], 'test-only-turnstile-secret');
+  Deno.env.set(keys[4], 'signup.example.invalid');
   const calls: { url: URL; method: string }[] = [];
   let evidenceRead = false;
   globalThis.fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
-    assert.equal(url.origin, 'https://backend.example.invalid');
     const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
     calls.push({ url, method });
+    if (url.href === 'https://challenges.cloudflare.com/turnstile/v0/siteverify') {
+      assert.equal(method, 'POST');
+      assert.equal((init?.body as URLSearchParams).get('response'), 'test-token');
+      return Response.json(scenario.challenge ?? {
+        success: true, hostname: 'signup.example.invalid', action: 'owner_signup',
+      });
+    }
+    assert.equal(url.origin, 'https://backend.example.invalid');
     let data: unknown;
     let status = 200;
     switch (url.pathname) {
@@ -90,6 +105,9 @@ async function run(handler: Handler, scenario: Scenario, input: Record<string, u
         if (scenario.invitePlanError) {
           status = 400; data = { code: 'P0001', message: scenario.invitePlanError };
         } else data = null;
+        break;
+      case '/rest/v1/rpc/reserve_self_serve_signup':
+        data = scenario.signupReservation ?? 'reserved';
         break;
       case '/rest/v1/rpc/set_employee_active':
         if (scenario.activationPlanError) {
@@ -149,6 +167,44 @@ async function run(handler: Handler, scenario: Scenario, input: Record<string, u
 }
 
 const invite = { action: 'invite', employee_code: 'EMP001', email: 'employee@example.invalid', name: 'Employee', department: 'Engineering' };
+const signupRequest = { email: 'first@example.invalid', captcha_token: 'test-token' };
+
+Deno.test('owner signup only sends email after the correct challenge and reservation', async () => {
+  const result = await run(signup, {}, signupRequest);
+  assert.equal(result.response.status, 200);
+  assert.deepEqual(result.data, { accepted: true });
+  assert.deepEqual(result.calls.map(({ url }) => url.pathname), [
+    '/turnstile/v0/siteverify', '/rest/v1/rpc/reserve_self_serve_signup', '/auth/v1/invite',
+  ]);
+  const duplicate = await run(signup, { inviteError: 'user_already_exists' }, signupRequest);
+  assert.deepEqual(duplicate.data, result.data);
+  const mailLimit = await run(signup, { inviteError: 'over_email_send_rate_limit' }, signupRequest);
+  assert.equal(mailLimit.response.status, 429);
+});
+
+Deno.test('owner signup fails closed for invalid challenge and disabled or capped enrollment', async () => {
+  const unconfigured = await run(signup, { noSignupSecret: true }, signupRequest);
+  assert.equal(unconfigured.response.status, 503);
+  assert.equal(unconfigured.calls.length, 0);
+  for (const challenge of [
+    { success: false },
+    { success: true, hostname: 'wrong.example.invalid', action: 'owner_signup' },
+    { success: true, hostname: 'signup.example.invalid', action: 'another_form' },
+  ]) {
+    const result = await run(signup, { challenge }, signupRequest);
+    assert.deepEqual(result.data, { code: 'captcha_required' });
+    assert.equal(result.calls.length, 1);
+  }
+  for (const [code, status] of [
+    ['captcha_required', 400], ['signup_rate_limited', 429], ['signup_unavailable', 503],
+  ] as const) {
+    const result = await run(signup, { signupReservation: code }, signupRequest);
+    assert.equal(result.response.status, status);
+    assert.deepEqual(result.data, { code });
+    assert.equal(result.calls.length, 2);
+  }
+});
+
 const checkIn = () => ({
   request_id: requestId, latitude: 24, longitude: 67, accuracy: 5,
   captured_at: new Date().toISOString(), installation_id: '40000000-0000-4000-8000-000000000001',
