@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Prepared the office plan and subscription schema with owner-only usage
+  totals. Existing and newly created invite-only offices retain their
+  current behavior. No limits, pricing, or signup changes are active.
+
 - Prepared a migration that removes direct API-role grants from the hosted
   RLS event-trigger helper without changing office RPCs. Added Phase 0
   backup and restore guidance and draft privacy, terms, and account-deletion
