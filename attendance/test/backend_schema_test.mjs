@@ -728,6 +728,53 @@ assert.deepEqual(await billingState(), previousBillingState);
 await db.exec('reset role');
 console.log('PASS: manual plan changes, private audit trail, and non-destructive downgrade');
 
+const reportDay = "'2001-03-01'::date";
+const report = (office = capped, who = 'null', start = reportDay, end = reportDay) =>
+  `select public.office_attendance_report('${office}',${start},${end},${who}) as value`;
+const reportAccess = 'select count(*)::int as value from public.office_attendance_report_access';
+await role('authenticated', cappedOwner);
+assert.equal(await value(reportAccess), 0);
+await assert.rejects(db.exec(report()), /office_reports_unavailable/);
+await role('postgres');
+await db.exec(`update public.plans set feature_flags=feature_flags || '{"attendance_reports":true}' where code='grandfathered';
+  insert into public.check_ins(organization_id,user_id,employee_code,request_id,captured_at,received_at,company_day,device_model)
+  values ('${capped}','${cappedOwner}','CAP-ADMIN',gen_random_uuid(),now(),'2001-02-28 19:05Z',${reportDay},'Private phone')`);
+await role('authenticated', cappedOwner);
+assert.equal(await value(reportAccess), 1);
+const expectedReport = await value(report());
+assert.deepEqual(expectedReport.rows, [{office_day:'2001-03-01',check_in_time:'2001-03-01 00:05:00',
+  employee_code:'CAP-ADMIN',employee_name:'Capped owner'}]);
+assert.deepEqual(await value(report(capped, `'${cappedOwner}'`)), expectedReport);
+assert.deepEqual((await value(report(capped, `'${cappedUser(2)}'`))).rows, []);
+await assert.rejects(db.exec(report(otherCompany)), /office_admin_required/);
+await assert.rejects(db.exec(report(capped, `'${other}'`)), /office_report_employee_unavailable/);
+await assert.rejects(db.exec(report(capped,'null',reportDay,`${reportDay}+31`)), /office_report_date_range/);
+assert.deepEqual(await value(report(capped,'null',reportDay,`${reportDay}+30`)), expectedReport);
+await role('authenticated', cappedUser(2));
+assert.equal(await value(reportAccess), 0);
+await assert.rejects(db.exec(report()), /office_admin_required/);
+await role('anon');
+await assert.rejects(db.exec(report()), {code:'42501'});
+await role('postgres');
+await db.exec(`update public.organization_subscriptions set status='past_due',current_period_end=now()-interval '8 days'
+  where organization_id='${capped}'`);
+await role('authenticated', cappedOwner);
+assert.equal(await value(reportAccess), 0);
+await assert.rejects(db.exec(report()), /office_reports_unavailable/);
+await role('postgres');
+await db.exec(`update public.organization_subscriptions set current_period_end=now()-interval '1 day'
+  where organization_id='${capped}'`);
+await role('authenticated', cappedOwner);
+assert.equal(await value(reportAccess), 1);
+await role('postgres');
+await db.exec(`insert into public.check_ins(organization_id,user_id,employee_code,request_id,captured_at,company_day,device_model)
+  select '${capped}','${cappedOwner}','CAP-ADMIN',gen_random_uuid(),now(),${reportDay},'Test' from generate_series(1,1000)`);
+await role('authenticated', cappedOwner);
+await assert.rejects(db.exec(report()), /office_report_too_many_rows/);
+await role('postgres');
+await db.exec(`update public.plans set feature_flags=feature_flags-'attendance_reports' where code='grandfathered'`);
+console.log('PASS: gated office/employee exports, local dates, privacy, and bounded results');
+
 const firstOwner = '23000000-0000-4000-8000-000000000001';
 const unverified = '23000000-0000-4000-8000-000000000002';
 const createFirst = "select public.create_first_office(' Small Office ', ' Sam Owner ') as value";

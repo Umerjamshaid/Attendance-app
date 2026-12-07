@@ -14,6 +14,8 @@ import '../../services/company_backend.dart';
 import '../../widgets/user-profile/profile_section_card.dart';
 import '../../widgets/profile_image.dart';
 import 'attendance_evidence_screen.dart';
+import 'attendance_report_sheet.dart';
+import '../../services/attendance_report_export.dart';
 
 /// Opens one employee's existing history without leaving the Admin dashboard.
 Future<void> showEmployeeCheckInsSheet(
@@ -201,6 +203,9 @@ class _EmployeeCheckInsSheetState extends State<_EmployeeCheckInsSheet> {
                 ),
               ),
               actions: [
+                if (reportSaveSupported && widget.backend.supportsAttendanceReports && widget.employee.authUserId != null)
+                  IconButton(tooltip: 'Export employee report', icon: const Icon(AppIcons.download),
+                    onPressed: () => showAttendanceReport(context, widget.backend, employee: widget.employee)),
                 IconButton(
                   tooltip: 'Refresh check-in logs',
                   style: IconButton.styleFrom(fixedSize: const Size.square(48)),

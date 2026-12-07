@@ -19,6 +19,8 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'set_attendance_window_sheet.dart';
+import 'attendance_report_sheet.dart';
+import '../../services/attendance_report_export.dart';
 import '../../providers/auth_provider.dart';
 import 'employee_management_screen.dart';
 
@@ -243,6 +245,9 @@ class AdminDashboardScreenState extends State<AdminDashboardScreen> {
         style: ProfileUi.body(context, weight: FontWeight.w600),
       ),
       actions: [
+        if (reportSaveSupported && auth.currentUser?.isAdmin == true && auth.backend?.supportsAttendanceReports == true)
+          IconButton(tooltip: 'Attendance reports', icon: const Icon(AppIcons.download),
+            onPressed: () => showAttendanceReport(context, auth.backend!)),
         if (auth.isPublicBuild)
           IconButton(
             tooltip: 'Manage employees',

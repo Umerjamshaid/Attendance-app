@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../models/attendance_record_model.dart';
+import '../models/attendance_report.dart';
 import '../models/employees_model.dart';
 import '../models/office_check_in_activity.dart';
 import '../models/office_model.dart';
@@ -61,6 +62,11 @@ class AttendancePolicy {
 
 /// Company integrations are injected; the private entrypoint keeps legacy services.
 abstract class CompanyBackend {
+  bool get supportsAttendanceReports => false;
+  Future<DateTime?> attendanceReportToday() async => null;
+  Future<AttendanceReport> attendanceReport(DateTime start, DateTime end, {String? employee}) async =>
+      throw const CompanyException('Reports are unavailable for this office.');
+
   Future<OfficePlanUsage> officePlanUsage(String officeId) async =>
       throw const CompanyException('Office plans are unavailable.');
 
