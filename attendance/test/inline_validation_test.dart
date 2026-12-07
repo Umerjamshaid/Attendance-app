@@ -47,8 +47,13 @@ class _Backend extends PreviewCompanyBackend {
   final invitations = <(String, String, String, String)>[];
   final creations = <String>[];
   String? failure;
+  OfficePlanLimit? inviteLimit;
+  OfficePlanLimit? creationLimit;
+  bool useOfficeCodes = false;
   @override
   bool get isPreview => false;
+  @override
+  bool get supportsOfficeInviteCodes => useOfficeCodes;
   @override
   CompanyBackend forOffice(Employee employee) => this;
   @override
@@ -60,6 +65,7 @@ class _Backend extends PreviewCompanyBackend {
   @override
   Future<String> createOffice(String name) async {
     creations.add(name);
+    if (creationLimit case final limit?) throw OfficePlanLimitException(limit);
     return 'a';
   }
 
@@ -71,8 +77,21 @@ class _Backend extends PreviewCompanyBackend {
     required String department,
   }) async {
     invitations.add((email, name, employeeCode, department));
+    if (inviteLimit case final limit?) throw OfficePlanLimitException(limit);
     if (failure != null) throw CompanyException(failure!);
     return false;
+  }
+
+  @override
+  Future<String> createOfficeInviteCode({
+    required String email,
+    required String name,
+    required String employeeCode,
+    required String department,
+  }) async {
+    invitations.add((email, name, employeeCode, department));
+    if (inviteLimit case final limit?) throw OfficePlanLimitException(limit);
+    return 'DEMA2345DEMA2345';
   }
 }
 
@@ -257,6 +276,58 @@ void main() {
       expect(backend.invitations.length, 2);
     },
   );
+
+  for (final useCode in [false, true]) {
+    testWidgets('an invite at the seat cap preserves the form (code: $useCode)', (
+      tester,
+    ) async {
+      final backend = _Backend()
+        ..useOfficeCodes = useCode
+        ..inviteLimit = OfficePlanLimit.employees;
+      await mount(tester, const InviteEmployeeScreen(), backend: backend);
+      if (useCode) {
+        await tester.tap(find.text('Office code'));
+        await tester.pumpAndSettle();
+      }
+      await tester.enterText(_field('Full name'), 'Jordan');
+      await tester.enterText(_field('Work email'), 'jordan@example.invalid');
+      await tester.enterText(_field('Employee number'), 'EMP2');
+      await tester.enterText(_field('Department'), 'Engineering');
+      final submit = find.text(useCode ? 'Create office code' : 'Send invitation');
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(find.text('Plan limit reached'), findsOneWidget);
+      expect(find.text('Email limit reached'), findsNothing);
+      expect(find.text('View upgrade options'), findsNothing);
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(_field('Work email')).controller!.text,
+        'jordan@example.invalid',
+      );
+      expect(submit, findsOneWidget);
+      expect(backend.invitations.length, 1);
+    });
+  }
+
+  testWidgets('office creation at the plan cap opens the limit sheet', (
+    tester,
+  ) async {
+    final backend = _Backend()..creationLimit = OfficePlanLimit.offices;
+    await mount(tester, const ManageOfficesScreen(), backend: backend);
+    await tester.tap(find.text('Create Office'));
+    await tester.pumpAndSettle();
+    await tester.enterText(_field('Office name'), 'New office');
+    await tester.tap(find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(FilledButton),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Plan limit reached'), findsOneWidget);
+    expect(find.text(OfficePlanLimit.offices.message), findsOneWidget);
+    expect(backend.creations, ['New office']);
+  });
 
   testWidgets('empty office name shakes without attempting an office write', (
     tester,

@@ -167,6 +167,32 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('the admin seat cap keeps the role editor and saved role intact', (
+    tester,
+  ) async {
+    final backend = _Backend()
+      ..includeOwner = true
+      ..limit = OfficePlanLimit.admins;
+    await mount(tester, backend);
+    await tester.tap(_option('Administrator'));
+    await tester.pumpAndSettle();
+    await _openConfirmation(tester);
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(find.text('Plan limit reached'), findsOneWidget);
+    expect(backend.employee.role, 'employee');
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(_sheet, findsOneWidget);
+    expect(tester.widget<FilledButton>(_save).onPressed, isNotNull);
+    backend.limit = null;
+    await _openConfirmation(tester);
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(_sheet, findsNothing);
+    expect(backend.employee.role, 'admin');
+  });
+
   testWidgets('dismissal during a save still refreshes the parent role list', (
     tester,
   ) async {
@@ -233,6 +259,7 @@ class _Backend extends PreviewCompanyBackend {
   bool includeOwner = false;
   Completer<void>? saveGate;
   String? failure;
+  OfficePlanLimit? limit;
   final changes = <(String, String)>[];
   @override
   bool get isPreview => false;
@@ -263,6 +290,7 @@ class _Backend extends PreviewCompanyBackend {
   Future<void> setEmployeeRole(String userId, String role) async {
     changes.add((userId, role));
     await saveGate?.future;
+    if (limit case final reached?) throw OfficePlanLimitException(reached);
     if (failure != null) throw CompanyException(failure!);
     employee = employee.copyWith(role: role);
   }

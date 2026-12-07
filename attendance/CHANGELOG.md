@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Office owners can view each owned office's plan, active seats, office
+  allowance, evidence retention, and storage without switching offices.
+  Office creation, invitations, access restoration, and role changes explain
+  server-confirmed plan limits in a sheet. Email limits still have their own message.
+
 - Added a disabled-by-default first-office pilot. Verified accounts can create
   one Free office or join with a code. Account registration reuses the email
   confirmation flow and is protected by CAPTCHA and sending limits.

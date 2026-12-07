@@ -130,8 +130,30 @@ class _Server {
     if (path.endsWith('/create_office')) {
       return json({'code': 'P0001', 'message': 'office_count_limit'}, 400);
     }
+    if (path.endsWith('/set_office_role')) {
+      return json({'code': 'P0001', 'message': 'office_admin_limit'}, 400);
+    }
     if (path.endsWith('/manage-employees')) {
       return json({'code': 'office_employee_limit'}, 409);
+    }
+    if (path.endsWith('/organization_subscriptions')) {
+      return json({
+        'status': 'active',
+        'plans': {
+          'name': 'Free',
+          'max_employees': 5,
+          'max_admins': 1,
+          'max_offices_per_owner': 1,
+          'evidence_retention_days': 30,
+        },
+      });
+    }
+    if (path.endsWith('/organization_usage')) {
+      return json({
+        'active_employees': 3,
+        'active_admins': 1,
+        'storage_bytes': 1048576,
+      });
     }
     if (path.endsWith('/user')) {
       if (rejectPassword) {
@@ -519,7 +541,7 @@ void main() {
   });
 
   test(
-    'office plan errors have readable messages for RPC and Edge calls',
+    'office plan errors retain their limit kind for RPC and Edge calls',
     () async {
       final client = SupabaseClient(
         'https://office-backend.example.invalid',
@@ -534,29 +556,77 @@ void main() {
         'test-password',
       );
       final backend = root.forAccount(employee);
+      final office = root.forOffice(employee);
 
       await expectLater(
         backend.createOffice('Another office'),
         throwsA(
-          isA<CompanyException>().having(
-            (error) => error.message,
-            'message',
-            'You have reached the office limit for your plan.',
+          isA<OfficePlanLimitException>().having(
+            (error) => error.limit,
+            'limit',
+            OfficePlanLimit.offices,
           ),
         ),
       );
       await expectLater(
-        root.forOffice(employee).setEmployeeActive('SAME_CODE', true),
+        office.setEmployeeActive('SAME_CODE', true),
         throwsA(
-          isA<CompanyException>().having(
-            (error) => error.message,
-            'message',
-            'This office has reached its active employee limit.',
+          isA<OfficePlanLimitException>().having(
+            (error) => error.limit,
+            'limit',
+            OfficePlanLimit.employees,
+          ),
+        ),
+      );
+      await expectLater(
+        office.setEmployeeRole(_user, 'admin'),
+        throwsA(
+          isA<OfficePlanLimitException>().having(
+            (error) => error.limit,
+            'limit',
+            OfficePlanLimit.admins,
           ),
         ),
       );
     },
   );
+
+  test('account plan reads use the requested office without switching', () async {
+    final server = _Server();
+    final client = SupabaseClient(
+      'https://office-backend.example.invalid',
+      'test-publishable-key',
+      httpClient: MockClient(server.handle),
+      authOptions: const AuthClientOptions(autoRefreshToken: false),
+    );
+    addTearDown(client.dispose);
+    final root = SupabaseCompanyBackend(client);
+    final employee = await root.signIn('test@example.invalid', 'test-password');
+    await expectLater(
+      root.forOffice(employee).officePlanUsage(_b),
+      throwsA(isA<CompanyException>()),
+    );
+    final plan = await root.forAccount(employee).officePlanUsage(_b);
+    expect(plan.planName, 'Free');
+    expect(plan.activeEmployees, 3);
+    expect(plan.maxEmployees, 5);
+    expect(plan.storageBytes, 1048576);
+    final requests = server.calls.where(
+      (request) =>
+          request.url.path.endsWith('/organization_subscriptions') ||
+          request.url.path.endsWith('/organization_usage'),
+    );
+    expect(requests, hasLength(2));
+    expect(
+      requests.map((r) => r.url.queryParameters['organization_id']),
+      everyElement('eq.$_b'),
+    );
+    expect(server.active, _a);
+    expect(
+      server.calls.where((r) => r.url.path.endsWith('/switch_office')),
+      isEmpty,
+    );
+  });
 
   test('verified no-office sign-in keeps its session and becomes an owner', () async {
     final server = _Server()

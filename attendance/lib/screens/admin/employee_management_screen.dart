@@ -15,6 +15,7 @@ import '../../providers/office_provider.dart';
 import '../../services/company_backend.dart';
 import '../../services/invite_email_activity.dart';
 import '../../widgets/admin/invite_email_meter.dart';
+import '../office/office_plan_limit_sheet.dart';
 import '../office/office_roles_screen.dart';
 import '../profile/settings_layout.dart';
 import '../profile/settings_sheets.dart';
@@ -79,6 +80,8 @@ class _EmployeeManagementScreenState extends State<EmployeeManagementScreen> {
 
   Future<void> _openEmployee(Employee employee) async {
     if (_busy) return;
+    final auth = context.read<AuthProvider>();
+    final scope = auth.officeScopeKey;
     FocusScope.of(context).unfocus();
     final canChange = !_backend.isPreview && employee.isEmployee;
     final action = await showSettingsSheet<_RosterAction>(
@@ -129,7 +132,7 @@ class _EmployeeManagementScreenState extends State<EmployeeManagementScreen> {
         !await _confirmChange(employee, action)) {
       return;
     }
-    if (!mounted || _busy) return;
+    if (!mounted || _busy || auth.officeScopeKey != scope) return;
     setState(() => _busy = true);
     try {
       switch (action) {
@@ -167,6 +170,10 @@ class _EmployeeManagementScreenState extends State<EmployeeManagementScreen> {
       if (mounted && action != _RosterAction.reinvite) {
         unawaited(context.read<AdminProvider?>()?.loadDashboard());
         await _reload();
+      }
+    } on OfficePlanLimitException catch (error) {
+      if (mounted) {
+        await showOfficePlanLimitSheet(context, error.limit, scopeKey: scope);
       }
     } catch (e) {
       if (mounted) {
@@ -522,7 +529,8 @@ class _InviteEmployeeScreenState extends State<InviteEmployeeScreen> {
       });
       return;
     }
-    FocusScope.of(context).unfocus();
+    final scope = context.read<AuthProvider>().officeScopeKey;
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _busy = true;
       _error = null;
@@ -558,6 +566,10 @@ class _InviteEmployeeScreenState extends State<InviteEmployeeScreen> {
           }
         }
         if (mounted) Navigator.pop(context, true);
+      }
+    } on OfficePlanLimitException catch (error) {
+      if (mounted) {
+        await showOfficePlanLimitSheet(context, error.limit, scopeKey: scope);
       }
     } on InvitationRateLimitException {
       if (!mounted) return;

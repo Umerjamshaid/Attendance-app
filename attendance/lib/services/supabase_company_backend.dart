@@ -12,14 +12,12 @@ import '../models/attendance_record_model.dart';
 import '../models/employees_model.dart';
 import '../models/office_check_in_activity.dart';
 import '../models/office_model.dart';
+import '../models/office_plan_usage.dart';
 import 'company_backend.dart';
 import 'network_status.dart';
 import 'profile_media.dart';
 
 const _officePlanErrors = {
-  'office_employee_limit': 'This office has reached its active employee limit.',
-  'office_admin_limit': 'This office has reached its active admin limit.',
-  'office_count_limit': 'You have reached the office limit for your plan.',
   'office_subscription_inactive':
       'Check-ins are paused for this office. Contact your office owner.',
   'office_plan_unavailable':
@@ -27,6 +25,18 @@ const _officePlanErrors = {
   'first_office_unavailable':
       'First-office setup is unavailable. Check your office access.',
 };
+
+void _throwOfficePlanError(Object? code) {
+  final limit = switch (code) {
+    'office_employee_limit' => OfficePlanLimit.employees,
+    'office_admin_limit' => OfficePlanLimit.admins,
+    'office_count_limit' => OfficePlanLimit.offices,
+    _ => null,
+  };
+  if (limit != null) throw OfficePlanLimitException(limit);
+  final message = _officePlanErrors[code];
+  if (message != null) throw CompanyException(message);
+}
 
 class _OfficeSession {
   _OfficeSession(this.preferences, this.connection)
@@ -261,8 +271,7 @@ class SupabaseCompanyBackend extends CompanyBackend {
         );
       }
       if (error.code == 'P0001') {
-        final planMessage = _officePlanErrors[error.message];
-        if (planMessage != null) throw CompanyException(planMessage);
+        _throwOfficePlanError(error.message);
         throw CompanyException(switch (error.message) {
           'inactive' =>
             'Your access to this office is inactive. Refresh your offices.',
@@ -291,8 +300,7 @@ class SupabaseCompanyBackend extends CompanyBackend {
       if (error.status == 429 && code == 'invitation_rate_limited') {
         throw const InvitationRateLimitException();
       }
-      final planMessage = _officePlanErrors[code];
-      if (planMessage != null) throw CompanyException(planMessage);
+      _throwOfficePlanError(code);
       throw CompanyException(switch (code) {
         'window_closed' => 'The attendance window is closed.',
         'inactive' => 'Your company access is inactive. Contact an admin.',
@@ -1043,6 +1051,42 @@ class SupabaseCompanyBackend extends CompanyBackend {
     await _rpc(
       'set_office_role',
       params: {'p_organization': _office, 'p_user': userId, 'p_role': role},
+    );
+  });
+
+  @override
+  Future<OfficePlanUsage> officePlanUsage(String officeId) => _guard(() async {
+    if (_accountEmployee == null) {
+      throw const CompanyException('Open the office plan from Manage Offices.');
+    }
+    final rows = await Future.wait([
+      client
+          .from('organization_subscriptions')
+          .select(
+            'status, plans!inner(name,max_employees,max_admins,'
+            'max_offices_per_owner,evidence_retention_days)',
+          )
+          .eq('organization_id', officeId)
+          .single(),
+      client
+          .from('organization_usage')
+          .select('active_employees,active_admins,storage_bytes')
+          .eq('organization_id', officeId)
+          .single(),
+    ], eagerError: true).timeout(const Duration(seconds: 20));
+    final subscription = rows[0];
+    final plan = subscription['plans'] as Map<String, dynamic>;
+    final usage = rows[1];
+    return OfficePlanUsage(
+      planName: plan['name'] as String,
+      status: subscription['status'] as String,
+      activeEmployees: usage['active_employees'] as int,
+      activeAdmins: usage['active_admins'] as int,
+      storageBytes: usage['storage_bytes'] as int,
+      maxEmployees: plan['max_employees'] as int?,
+      maxAdmins: plan['max_admins'] as int?,
+      maxOfficesPerOwner: plan['max_offices_per_owner'] as int?,
+      evidenceRetentionDays: plan['evidence_retention_days'] as int,
     );
   });
 

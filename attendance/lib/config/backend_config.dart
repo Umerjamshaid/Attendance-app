@@ -4,8 +4,13 @@ class BackendConfig {
     'SUPABASE_PUBLISHABLE_KEY',
   );
   static const authRedirect = 'workcheck://auth/callback';
-  static Uri? get ownerSignupPage {
-    final uri = Uri.tryParse(const String.fromEnvironment('OWNER_SIGNUP_URL'));
+  static Uri? get ownerSignupPage =>
+      _httpsPage(const String.fromEnvironment('OWNER_SIGNUP_URL'));
+  static Uri? get officeUpgradePage =>
+      _httpsPage(const String.fromEnvironment('OFFICE_UPGRADE_URL'));
+
+  static Uri? _httpsPage(String value) {
+    final uri = Uri.tryParse(value);
     return uri != null &&
             uri.scheme == 'https' &&
             uri.host.isNotEmpty &&
@@ -13,6 +18,7 @@ class BackendConfig {
         ? uri
         : null;
   }
+
   static bool isAuthCallback(Uri uri) =>
       uri.scheme == 'workcheck' &&
       uri.authority == 'auth' &&
