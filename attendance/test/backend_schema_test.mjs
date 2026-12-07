@@ -651,6 +651,83 @@ assert.equal(await evidenceDays(nextCheckIn.id), 90);
 await db.exec('reset role');
 console.log('PASS: office caps, seat caps, grace period, idempotent check-ins, and per-plan evidence retention');
 
+const manualPlan = (office, oldPlan, newPlan, reason = 'Pilot ticket PLAN-123') =>
+  db.query('select attendance_internal.set_office_plan_manually($1,$2,$3,$4) as value',
+    [office, oldPlan, newPlan, reason]).then(({ rows }) => rows[0].value);
+for (const [login, user] of [
+  ['anon', null], ['authenticated', cappedOwner], ['authenticated', cappedUser(2)], ['service_role', null],
+]) {
+  await role(login, user);
+  await assert.rejects(manualPlan(capped, 'grandfathered', 'free'), { code: '42501' });
+  await assert.rejects(db.exec('select * from attendance_internal.office_plan_changes'), { code: '42501' });
+}
+await role('postgres');
+assert.equal(await value("select count(*)::int as value from attendance_internal.office_plan_changes"), 0);
+await assert.rejects(manualPlan(capped, 'grandfathered', 'free', '   '), /office_plan_change_reason_required/);
+await assert.rejects(manualPlan(capped, 'grandfathered', 'free', 'x'.repeat(301)), /office_plan_change_reason_required/);
+await assert.rejects(manualPlan(cappedRequest, 'grandfathered', 'free'), /office_plan_unavailable/);
+await assert.rejects(manualPlan(capped, 'grandfathered', 'unknown'), /office_plan_unknown/);
+// The earlier plan visibility checks rolled back their simulated provider.
+await db.exec(`begin; update public.organization_subscriptions set provider_subscription_id='test-subscription'
+  where organization_id='${otherCompany}'`);
+await assert.rejects(manualPlan(otherCompany, 'grandfathered', 'free'), /office_plan_managed_by_provider/);
+await db.exec('rollback');
+
+const billingState = () => value(`
+  select jsonb_build_array(status, current_period_end) as value
+  from public.organization_subscriptions where organization_id='${capped}'`);
+const ownedCount = `select count(*)::int as value from public.organizations where created_by='${cappedOwner}'`;
+const ownerUsage = () => value(`select jsonb_build_array(active_employees,active_admins,storage_bytes) as value
+    from public.organization_usage where organization_id='${capped}'`);
+await db.exec(`
+  update public.organization_subscriptions set status='trialing', current_period_end=now()+interval '10 days'
+    where organization_id='${capped}';
+  update storage.objects set metadata='{"size":1024}' where name='${cappedPhoto}';
+  insert into auth.users(id,email) values ('${cappedUser(7)}','cap-7@example.invalid');
+  insert into public.memberships(organization_id,user_id,employee_code,role)
+    values ('${capped}','${cappedUser(7)}','CAP7','employee');
+  update public.memberships set active=true where organization_id='${capped}' and employee_code='CAP5';
+`);
+const previousBillingState = await billingState();
+assert.equal(await value(ownedCount), 2);
+await role('authenticated', cappedOwner);
+const usageBefore = await ownerUsage();
+assert.deepEqual(usageBefore, [6, 2, 1024]);
+await role('postgres');
+assert.equal(await manualPlan(capped, 'grandfathered', 'free', '  Pilot ticket PLAN-123  '), true);
+assert.equal(await manualPlan(capped, 'grandfathered', 'free'), false, 'same target is a no-op');
+await assert.rejects(manualPlan(capped, 'grandfathered', 'unknown'), /office_plan_change_conflict/);
+assert.deepEqual(await billingState(), previousBillingState);
+assert.equal(await value(ownedCount), 2, 'downgrade preserves existing offices above cap');
+assert.equal(await evidenceDays(nextCheckIn.id), 90, 'downgrade does not shorten existing evidence expiry');
+await role('authenticated', cappedOwner);
+assert.equal(await planFor(capped), 'free');
+assert.deepEqual(await ownerUsage(), usageBefore, 'downgrade preserves seats and stored evidence');
+await assert.rejects(db.exec("select public.create_office('Room for a third office')"), /office_count_limit/);
+await assert.rejects(db.exec(`select public.set_office_role('${capped}','${cappedUser(2)}','admin')`), /office_admin_limit/);
+
+const downgradeRequest = '73000000-0000-4000-8000-000000000003';
+const downgradePhoto = `${capped}/${cappedOwner}/${downgradeRequest}`;
+await role('postgres');
+await db.exec(`insert into storage.objects(bucket_id,name) values ('attendance-evidence','${downgradePhoto}')`);
+await role('service_role');
+await assert.rejects(db.exec(assertInviteCapacity), /office_employee_limit/);
+assert.equal(await value(claimCapped(downgradeRequest)), true, 'check-ins still work above seat or office allowance');
+const downgradeCheckIn = await value(saveCapped(downgradeRequest, downgradePhoto));
+assert.equal(await evidenceDays(downgradeCheckIn.id), 30, 'new evidence follows the new plan');
+await role('postgres');
+assert.equal(await manualPlan(capped, 'free', 'grandfathered', 'Reverse ticket PLAN-123'), true);
+assert.deepEqual((await db.query(`
+  select organization_id, previous_plan_code, new_plan_code, reason, changed_by = session_user as operator_recorded
+  from attendance_internal.office_plan_changes order by id
+`)).rows, [
+  { organization_id: capped, previous_plan_code: 'grandfathered', new_plan_code: 'free', reason: 'Pilot ticket PLAN-123', operator_recorded: true },
+  { organization_id: capped, previous_plan_code: 'free', new_plan_code: 'grandfathered', reason: 'Reverse ticket PLAN-123', operator_recorded: true },
+]);
+assert.deepEqual(await billingState(), previousBillingState);
+await db.exec('reset role');
+console.log('PASS: manual plan changes, private audit trail, and non-destructive downgrade');
+
 const firstOwner = '23000000-0000-4000-8000-000000000001';
 const unverified = '23000000-0000-4000-8000-000000000002';
 const createFirst = "select public.create_first_office(' Small Office ', ' Sam Owner ') as value";
