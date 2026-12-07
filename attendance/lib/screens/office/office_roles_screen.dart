@@ -73,10 +73,14 @@ class _OfficeRolesScreenState extends State<OfficeRolesScreen> {
       await auth.refreshSession();
       return true;
     } on OfficePlanLimitException catch (error) {
-      if (mounted && editor.mounted) {
+      if (mounted) {
         // Let the editor clear its saving state while the sheet is open.
         unawaited(
-          showOfficePlanLimitSheet(editor, error.limit, scopeKey: scope),
+          showOfficePlanLimitSheet(
+            editor.mounted ? editor : context,
+            error.limit,
+            scopeKey: scope,
+          ),
         );
       }
       return false;
