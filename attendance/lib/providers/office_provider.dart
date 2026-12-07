@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/office_model.dart';
+import '../models/office_plan_usage.dart';
 import '../services/company_backend.dart';
 import 'auth_provider.dart';
 
@@ -54,17 +55,37 @@ class OfficeProvider extends ChangeNotifier {
   bool get isSupported => auth.accountBackend?.supportsOffices ?? false;
   bool get canManage => !isPreview && _offices.any((o) => o.isAdmin);
   bool get canManageActiveRoles {
-    final office = activeOffice;
+    final id = activeOfficeId;
+    return id != null &&
+        auth.currentUser?.isAdmin == true &&
+        ownedOffice(id) != null;
+  }
+
+  Office? ownedOffice(String officeId) {
     final userId = auth.currentUser?.authUserId;
-    return !isPreview &&
-        office != null &&
-        office.isAdmin &&
-        userId != null &&
-        office.createdBy == userId;
+    if (_disposed || isPreview || userId == null) return null;
+    return _offices
+        .where((o) => o.id == officeId && o.isAdmin && o.createdBy == userId)
+        .firstOrNull;
   }
 
   String? get error => _error;
   CompanyBackend get _backend => auth.accountBackend!;
+
+  Future<OfficePlanUsage> loadPlan(String officeId) async {
+    final backend = auth.accountBackend;
+    if (ownedOffice(officeId) == null || backend == null) {
+      throw const CompanyException(
+        'Only an office owner with active admin access can view this plan.',
+      );
+    }
+    final account = auth.accountScopeKey;
+    final plan = await backend.officePlanUsage(officeId);
+    if (account != auth.accountScopeKey || ownedOffice(officeId) == null) {
+      throw const CompanyException('Office access changed. Please try again.');
+    }
+    return plan;
+  }
 
   void _authChanged() {
     if (_disposed) return;
@@ -176,7 +197,10 @@ class OfficeProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> _change(Future<void> Function() operation) async {
+  Future<bool> _change(
+    Future<void> Function() operation, {
+    bool surfacePlanLimit = false,
+  }) async {
     if (_busy || _disposed) return false;
     final key = auth.accountScopeKey;
     _busy = true;
@@ -186,7 +210,10 @@ class OfficeProvider extends ChangeNotifier {
       await operation();
       return !_disposed && key == auth.accountScopeKey;
     } catch (error) {
-      if (!_disposed && key == auth.accountScopeKey) _error = error.toString();
+      if (!_disposed && key == auth.accountScopeKey) {
+        if (surfacePlanLimit && error is OfficePlanLimitException) rethrow;
+        _error = error.toString();
+      }
       return false;
     } finally {
       if (!_disposed && key == auth.accountScopeKey) {
@@ -205,15 +232,18 @@ class OfficeProvider extends ChangeNotifier {
     }
     await auth.switchOffice(officeId);
   });
-  Future<bool> createOffice(String name) => _change(() async {
-    if (!canManage) {
-      throw const CompanyException(
-        'Only an active administrator can create offices.',
-      );
-    }
-    final id = await _backend.createOffice(name);
-    await auth.switchOffice(id);
-  });
+  Future<bool> createOffice(String name) => _change(
+    () async {
+      if (!canManage) {
+        throw const CompanyException(
+          'Only an active administrator can create offices.',
+        );
+      }
+      final id = await _backend.createOffice(name);
+      await auth.switchOffice(id);
+    },
+    surfacePlanLimit: true,
+  );
   Future<bool> updateOffice(
     Office office, {
     String? name,

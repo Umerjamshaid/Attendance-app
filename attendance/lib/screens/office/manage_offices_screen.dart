@@ -3,15 +3,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+
 import '../../config/app_icons.dart';
 import '../../config/ui_tokens.dart';
 import '../../models/office_model.dart';
 import '../../providers/office_provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../services/company_backend.dart';
 import '../../widgets/office/office_selector_header.dart';
 import '../../widgets/error_shake.dart';
 import '../admin/employee_management_screen.dart';
 import '../login/office_code_screen.dart';
+import 'office_plan_limit_sheet.dart';
+import 'office_plan_screen.dart';
 import 'office_roles_screen.dart';
 
 class ManageOfficesScreen extends StatelessWidget {
@@ -19,13 +23,23 @@ class ManageOfficesScreen extends StatelessWidget {
 
   Future<void> _edit(BuildContext context, Office? office) async {
     final provider = context.read<OfficeProvider>();
+    final scope = provider.auth.officeScopeKey;
     final name = await showDialog<String>(
       context: context,
       builder: (_) => _OfficeNameDialog(office: office),
     );
-    if (name == null) return;
+    if (name == null ||
+        !context.mounted ||
+        provider.auth.officeScopeKey != scope) {
+      return;
+    }
     if (office == null) {
-      await provider.createOffice(name);
+      try {
+        await provider.createOffice(name);
+      } on OfficePlanLimitException catch (error) {
+        if (!context.mounted) return;
+        await showOfficePlanLimitSheet(context, error.limit, scopeKey: scope);
+      }
     } else {
       await provider.updateOffice(office, name: name);
     }
@@ -172,6 +186,23 @@ class ManageOfficesScreen extends StatelessWidget {
                                   : 'Switch to manage',
                             ),
                           ),
+                          if (provider.ownedOffice(office.id) != null)
+                            TextButton.icon(
+                              onPressed: provider.isSwitching
+                                  ? null
+                                  : () => Navigator.of(context).push<void>(
+                                      MaterialPageRoute(
+                                        builder: (_) => OfficePlanScreen(
+                                          officeId: office.id,
+                                        ),
+                                      ),
+                                    ),
+                              icon: const Icon(
+                                AppIcons.fileCertificate,
+                                size: 20,
+                              ),
+                              label: const Text('Plan & usage'),
+                            ),
                           if (office.id == provider.activeOfficeId)
                             TextButton.icon(
                               onPressed:

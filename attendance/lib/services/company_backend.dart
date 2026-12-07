@@ -4,6 +4,7 @@ import '../models/attendance_record_model.dart';
 import '../models/employees_model.dart';
 import '../models/office_check_in_activity.dart';
 import '../models/office_model.dart';
+import '../models/office_plan_usage.dart';
 import 'network_status.dart';
 
 class CompanyException implements Exception {
@@ -28,6 +29,21 @@ class InvitationRateLimitException extends CompanyException {
     : super('Email limit reached. Try again later.');
 }
 
+enum OfficePlanLimit {
+  employees('This office has reached its active employee limit.'),
+  admins('This office has reached its active admin limit.'),
+  offices('You have reached the office limit for your plan.');
+
+  const OfficePlanLimit(this.message);
+  final String message;
+}
+
+class OfficePlanLimitException extends CompanyException {
+  OfficePlanLimitException(this.limit) : super(limit.message);
+
+  final OfficePlanLimit limit;
+}
+
 enum CompanyEmailCode { invitation, recovery }
 
 class AttendancePolicy {
@@ -45,6 +61,9 @@ class AttendancePolicy {
 
 /// Company integrations are injected; the private entrypoint keeps legacy services.
 abstract class CompanyBackend {
+  Future<OfficePlanUsage> officePlanUsage(String officeId) async =>
+      throw const CompanyException('Office plans are unavailable.');
+
   NetworkStatus? get connectionStatus => null;
   Uri? get ownerSignupPage => null;
   bool get supportsOffices => false;

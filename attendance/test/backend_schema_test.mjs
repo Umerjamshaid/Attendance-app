@@ -526,6 +526,8 @@ const planDenied = async (sql) => {
   }
 };
 await role('authenticated', admin);
+await value(`select public.switch_office('${created}') as value`);
+assert.equal(await value('select public.active_office_id() as value'), created);
 assert.equal(await planFor(company), 'grandfathered');
 assert.deepEqual(await usageFor(company), [{ active_employees: 2, active_admins: 2, storage_bytes: 1000 }]);
 assert.deepEqual(await usageFor(otherCompany), []);

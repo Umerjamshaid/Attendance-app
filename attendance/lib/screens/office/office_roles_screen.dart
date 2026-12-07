@@ -11,6 +11,7 @@ import '../../services/company_backend.dart';
 import '../../config/ui_tokens.dart';
 import '../../config/app_icons.dart';
 import '../../widgets/office/office_role_sheet.dart';
+import 'office_plan_limit_sheet.dart';
 
 /// Owner-authorized role changes; existing employee invitation/activation UI is unchanged.
 class OfficeRolesScreen extends StatefulWidget {
@@ -52,10 +53,16 @@ class _OfficeRolesScreenState extends State<OfficeRolesScreen> {
     }
   }
 
-  Future<bool> _change(Employee employee, String role) async {
+  Future<bool> _change(
+    Employee employee,
+    String role,
+    BuildContext editor,
+  ) async {
     if (_busy || employee.authUserId == null || employee.role == role) {
       return false;
     }
+    final auth = context.read<AuthProvider>();
+    final scope = auth.officeScopeKey;
     setState(() => _busy = true);
     try {
       await _backend.setEmployeeRole(employee.authUserId!, role);
@@ -63,8 +70,16 @@ class _OfficeRolesScreenState extends State<OfficeRolesScreen> {
       setState(() {
         _employees = _loadEmployees();
       });
-      await context.read<AuthProvider>().refreshSession();
+      await auth.refreshSession();
       return true;
+    } on OfficePlanLimitException catch (error) {
+      if (mounted && editor.mounted) {
+        // Let the editor clear its saving state while the sheet is open.
+        unawaited(
+          showOfficePlanLimitSheet(editor, error.limit, scopeKey: scope),
+        );
+      }
+      return false;
     } catch (error) {
       if (mounted) {
         AppToast.of(context).showSnackBar(
@@ -90,9 +105,9 @@ class _OfficeRolesScreenState extends State<OfficeRolesScreen> {
       sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
           ? AnimationStyle.noAnimation
           : null,
-      builder: (_) => OfficeRoleSheet(
+      builder: (editor) => OfficeRoleSheet(
         employee: employee,
-        onSave: (role) => _change(employee, role),
+        onSave: (role) => _change(employee, role, editor),
       ),
     );
   }
