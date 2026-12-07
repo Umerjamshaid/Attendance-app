@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added a database-operator-only way to change an office's plan with an audit
+  trail. Downgrades preserve existing offices, seats, records, and evidence
+  expiry dates. Checkout and payment collection are not enabled.
+
 - Office owners can view each owned office's plan, active seats, office
   allowance, evidence retention, and storage without switching offices.
   Office creation, invitations, access restoration, and role changes explain
