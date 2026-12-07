@@ -10,7 +10,7 @@ import {
   Smartphone,
 } from "lucide-react";
 import { Motion } from "./motion";
-import { Phone, screens } from "./phone";
+import { ScreenDeck } from "./screen-deck";
 import { Tour } from "./tour";
 
 const repo = "https://github.com/Umerjamshaid/Attendance-app";
@@ -105,7 +105,7 @@ export default function Home() {
           <h1 data-hero-title aria-label="P Attendance">
             <span aria-hidden="true">P</span>{" "}<span aria-hidden="true">Attendance</span>
           </h1>
-          <p data-hero-copy>Photo check-ins and clear records for teams that work across offices.</p>
+          <p data-hero-copy>One photo marks the start of your workday. Your office, time and check-in stay together.</p>
           <div className="actions hero-actions" data-hero-actions>
             <a className="button button-lime" href="#get">
               <Smartphone size={18} aria-hidden="true" /> Try on Android
@@ -115,11 +115,7 @@ export default function Home() {
             </a>
           </div>
         </div>
-        <div className="hero-stage" aria-hidden="true">
-          <div className="hero-shot hero-shot-left"><Phone screen={screens[1]} /></div>
-          <div className="hero-shot hero-shot-right"><Phone screen={screens[2]} /></div>
-          <div className="hero-shot hero-shot-center"><Phone screen={screens[0]} priority /></div>
-        </div>
+        <ScreenDeck />
       </div>
       <main id="main">
         <section id="features" className="feature-band">
