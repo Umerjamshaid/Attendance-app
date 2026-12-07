@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Admins of offices with reports enabled can export check-ins for an office or
+  one employee as CSV or PDF. Exports exclude photos, GPS and device details.
+
 - Added a database-operator-only way to change an office's plan with an audit
   trail. Downgrades preserve existing offices, seats, records, and evidence
   expiry dates. Checkout and payment collection are not enabled.

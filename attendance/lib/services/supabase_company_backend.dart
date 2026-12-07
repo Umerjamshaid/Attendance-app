@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 
 import '../config/backend_config.dart';
 import '../models/attendance_record_model.dart';
+import '../models/attendance_report.dart';
 import '../models/employees_model.dart';
 import '../models/office_check_in_activity.dart';
 import '../models/office_model.dart';
@@ -125,6 +126,44 @@ class SupabaseCompanyBackend extends CompanyBackend {
   NetworkStatus? get connectionStatus => _session.connection;
   @override
   bool get supportsOffices => true;
+  @override
+  bool get supportsAttendanceReports => true;
+  @override
+  Future<DateTime?> attendanceReportToday() => _guard(() async {
+    try {
+      final row = await client
+          .from('office_attendance_report_access')
+          .select('office_today')
+          .eq('organization_id', _office)
+          .maybeSingle()
+          .timeout(const Duration(seconds: 20));
+      return row == null ? null : DateTime.parse(row['office_today'] as String);
+    } on PostgrestException catch (e) {
+      if (e.code == 'PGRST205' || e.code == '42P01') return null;
+      rethrow;
+    }
+  });
+
+  @override
+  Future<AttendanceReport> attendanceReport(
+    DateTime start, DateTime end, {String? employee}
+  ) => _guard(() async {
+    try {
+      final json = await _rpc('office_attendance_report', params: {
+        'p_office': _office,
+        'p_start': reportDay(start),
+        'p_end': reportDay(end),
+        'p_employee': employee,
+      });
+      return AttendanceReport.fromJson(json as Map<String, dynamic>);
+    } on PostgrestException catch (e) {
+      if (e.code == '42501') {
+        throw const CompanyException('Reports are unavailable for this office.');
+      }
+      rethrow;
+    }
+  });
+
   @override
   bool get supportsOfficeInviteCodes => true;
   @override
@@ -273,6 +312,9 @@ class SupabaseCompanyBackend extends CompanyBackend {
       if (error.code == 'P0001') {
         _throwOfficePlanError(error.message);
         throw CompanyException(switch (error.message) {
+          'office_report_date_range' => 'Choose up to 31 days ending no later than today.',
+          'office_report_employee_unavailable' => 'This employee is not in this office.',
+          'office_report_too_many_rows' => 'More than 1,000 check-ins. Choose a shorter date range or one employee.',
           'inactive' =>
             'Your access to this office is inactive. Refresh your offices.',
           'forbidden' => 'You do not have permission for this office.',
