@@ -266,6 +266,19 @@ Deno.test('inactive subscription stops upload; finalization rejection releases t
   assert.ok(!recovery.calls.some(({ url }) => url.pathname.endsWith('/claim_submission')));
 });
 
+for (const [code, status] of [['outside_office_area', 403], ['office_location_uncertain', 422]] as const) {
+  Deno.test(`geofence: ${code} blocks uploads and is preserved at finalization`, async () => {
+    const blocked = await run(submit, { claimPlanError: code }, checkIn());
+    assert.equal(blocked.response.status, status);
+    assert.deepEqual(blocked.data, { code });
+    assert.ok(!blocked.calls.some(({ url }) => url.pathname.includes('/storage/')));
+    const changed = await run(submit, { finalizePlanError: code }, checkIn());
+    assert.equal(changed.response.status, status);
+    assert.deepEqual(changed.data, { code });
+    assert.ok(changed.calls.some(({ method, url }) => method === 'DELETE' && url.pathname.endsWith('/submission_attempts')));
+  });
+}
+
 Deno.test('a missing office plan fails closed without writing an invite or uploading evidence', async () => {
   const blockedInvite = await run(manage, { invitePlanError: 'office_plan_unavailable' }, invite);
   const blockedCheckIn = await run(submit, { claimPlanError: 'office_plan_unavailable' }, checkIn());

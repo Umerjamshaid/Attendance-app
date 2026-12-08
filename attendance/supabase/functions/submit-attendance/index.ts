@@ -2,6 +2,17 @@ import { actor, handle, ApiError } from '../_shared/server.ts';
 import { coordinate, image, text, uuid } from '../_shared/validation.ts';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.119.0';
 
+function checkInRejection(error: unknown): unknown {
+  if (!error || typeof error !== 'object' || !('code' in error) || error.code !== 'P0001' || !('message' in error)) return error;
+  switch (error.message) {
+    case 'office_location_uncertain': return new ApiError(422, error.message);
+    case 'outside_office_area':
+    case 'window_closed':
+    case 'inactive': return new ApiError(403, error.message);
+    default: return error;
+  }
+}
+
 /** Distinguishes explicit rejections/rollbacks from possibly committed timeouts. */
 function confirmedFailure(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
@@ -38,8 +49,11 @@ async function submitAttendance(req: Request, input: Record<string, unknown>) {
   const device = text(input.device_model, 120);
   const platform = text(input.platform, 7, /^(android|ios)$/);
   const photo = image(input.image);
-  const { data: claim, error: claimError } = await db.rpc('claim_submission', { p_organization: membership.organization_id, p_user: user.id, p_request: requestId });
-  if (claimError) throw claimError;
+  const { data: claim, error: claimError } = await db.rpc('claim_submission', {
+    p_organization: membership.organization_id, p_user: user.id, p_request: requestId,
+    p_lat: latitude, p_lng: longitude, p_accuracy: accuracy,
+  });
+  if (claimError) throw checkInRejection(claimError);
   if (!claim) throw new ApiError(409, 'processing');
   const path = `${membership.organization_id}/${user.id}/${requestId}`;
   // The same attempt never overwrites an existing object. Uncommitted objects
@@ -56,11 +70,7 @@ async function submitAttendance(req: Request, input: Record<string, unknown>) {
     return { record };
   } catch (error) {
     await releaseFailedAttempt(db, membership.organization_id, user.id, requestId, error);
-    if (error && typeof error === 'object' && 'code' in error && error.code === 'P0001' && 'message' in error) {
-      if (error.message === 'window_closed') throw new ApiError(403, 'window_closed');
-      if (error.message === 'inactive') throw new ApiError(403, 'inactive');
-    }
-    throw error;
+    throw checkInRejection(error);
   }
 }
 

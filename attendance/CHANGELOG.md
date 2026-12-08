@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Office owners can set an optional check-in area. The server checks the office
+  radius and GPS accuracy before uploading photo evidence, and verifies the
+  area again when saving. Offices with the setting off are unchanged.
+
 - Owners can independently enable weekly scheduling and a Daily updates feed
   in Settings > Office workspace. Admins can set recurring workdays, review
   leave requests and see today's expected, excused and late check-ins.

@@ -862,6 +862,59 @@ await role('anon');
 await assert.rejects(db.exec(daily), {code:'42501'});
 await role('postgres');
 console.log('PASS: independent office modules, private updates, leave decisions and stable lateness');
+
+await db.exec('begin');
+const fenceRequest = 'ac000000-0000-4000-8000-000000000001';
+async function fenceDenied(sql, expected) {
+  await db.exec('savepoint expected_fence_rejection');
+  try {
+    await assert.rejects(db.exec(sql), expected);
+  } finally {
+    await db.exec('rollback to savepoint expected_fence_rejection; release savepoint expected_fence_rejection');
+  }
+}
+const fencePhoto = `${capped}/${worker}/${fenceRequest}`;
+const fenceRead = `select public.office_geofence('${capped}') as value`;
+const fenceWrite = (lat, lng, radius) => `select public.office_geofence('${capped}',true,${lat},${lng},${radius}) as value`;
+const fencedClaim = (lng, accuracy) => `select public.claim_submission('${capped}','${worker}','${fenceRequest}',0,${lng},${accuracy}) as value`;
+const fencedFinalize = `select public.finalize_check_in('${capped}','${worker}','${fenceRequest}',
+  now(),'Fixture','${fencePhoto}',0,0.001,20,'${installation}','android') as value`;
+await role('authenticated', cappedOwner);
+assert.equal(await value(fenceRead), null, 'offices are unchanged by default');
+await fenceDenied(fenceWrite(91,0,150), /invalid_office_geofence/);
+await fenceDenied(fenceWrite(0,0,0), /invalid_office_geofence/);
+assert.deepEqual(await value(fenceWrite(0,0,150)), {latitude:0, longitude:0, radius_meters:150});
+await fenceDenied(fencedClaim(0,20), {code:'42501'});
+await role('authenticated', worker);
+await fenceDenied(fenceRead, {code:'42501'});
+await fenceDenied(fenceWrite(0,0,5000), {code:'42501'});
+await role('authenticated', other);
+await fenceDenied(fenceRead, {code:'42501'});
+await role('postgres');
+await db.exec(`insert into storage.objects(bucket_id,name) values ('attendance-evidence','${fencePhoto}')`);
+await role('service_role');
+await fenceDenied(fencedClaim(0.01,10), /outside_office_area/);
+await fenceDenied(fencedClaim(0.0013,10), /office_location_uncertain/);
+await fenceDenied(fencedClaim(0,0), /office_location_uncertain/);
+assert.equal(await value(fencedClaim(0.001,20)), true, 'a failed preflight does not keep a lease');
+await role('authenticated', cappedOwner);
+await db.exec(fenceWrite(0,0,50));
+await role('service_role');
+await fenceDenied(fencedFinalize, /outside_office_area/);
+assert.equal(await value(`select count(*)::int as value from public.check_ins where request_id='${fenceRequest}'`),0);
+await role('authenticated', cappedOwner);
+assert.equal(await value(fenceWrite('null','null','null')),null);
+await role('service_role');
+const fencedSaved = await value(fencedFinalize);
+assert.ok(fencedSaved.id, 'turning it off restores the original check-in flow');
+await role('authenticated', cappedOwner);
+await db.exec(fenceWrite(0,0,25));
+await role('service_role');
+assert.equal((await value(fencedFinalize)).id, fencedSaved.id, 'saved check-ins stay idempotent');
+await role('postgres');
+await db.exec('rollback');
+console.log('PASS: owner-only geofencing, accuracy boundary, preflight rollback, and save-time enforcement');
+
 const firstOwner = '23000000-0000-4000-8000-000000000001';
 const unverified = '23000000-0000-4000-8000-000000000002';
 const createFirst = "select public.create_first_office(' Small Office ', ' Sam Owner ') as value";
