@@ -62,8 +62,9 @@ class _OfficeGeofenceScreenState extends State<OfficeGeofenceScreen> {
         _ready = true;
       });
     } catch (_) {
-      if (_current)
+      if (_current) {
         setState(() => _error = 'Could not open check-in area settings.');
+      }
     }
   }
 
@@ -80,18 +81,22 @@ class _OfficeGeofenceScreenState extends State<OfficeGeofenceScreen> {
       _latitude.text = position.latitude.toStringAsFixed(6);
       _longitude.text = position.longitude.toStringAsFixed(6);
     } catch (_) {
-      if (_current)
+      if (_current) {
         setState(
           () => _error = 'Could not get your location. Check GPS and permissions, or enter the coordinates.',
         );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _save() async {
-    if (_busy || !_current || (_enabled && !_form.currentState!.validate()))
+    if (_busy ||
+        !_current ||
+        (_enabled && _form.currentState?.validate() != true)) {
       return;
+    }
     final OfficeGeofence? fence = _enabled
         ? (
             latitude: double.parse(_latitude.text.trim()),
@@ -109,8 +114,9 @@ class _OfficeGeofenceScreenState extends State<OfficeGeofenceScreen> {
         Navigator.pop(context);
       }
     } catch (_) {
-      if (_current)
+      if (_current) {
         setState(() => _error = 'Could not save the check-in area. Try again.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
