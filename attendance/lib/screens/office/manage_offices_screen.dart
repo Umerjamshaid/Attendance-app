@@ -17,6 +17,7 @@ import '../login/office_code_screen.dart';
 import 'office_plan_limit_sheet.dart';
 import 'office_plan_screen.dart';
 import 'office_roles_screen.dart';
+import 'office_geofence_screen.dart';
 
 class ManageOfficesScreen extends StatelessWidget {
   const ManageOfficesScreen({super.key});
@@ -202,6 +203,23 @@ class ManageOfficesScreen extends StatelessWidget {
                                 size: 20,
                               ),
                               label: const Text('Plan & usage'),
+                            ),
+                          if (office.id == provider.activeOfficeId &&
+                              provider.ownedOffice(office.id) != null &&
+                              provider.auth.backend?.supportsOfficeGeofence == true)
+                            TextButton.icon(
+                              onPressed: provider.isSwitching ? null : () {
+                                final auth = provider.auth;
+                                final scope = auth.officeScopeKey;
+                                final backend = auth.backend!;
+                                Navigator.of(context).push<void>(MaterialPageRoute(
+                                  builder: (_) => OfficeGeofenceScreen(
+                                    backend: backend, scope: scope, officeName: office.name,
+                                  ),
+                                ));
+                              },
+                              icon: const Icon(AppIcons.mapPin, size: 20),
+                              label: const Text('Check-in area'),
                             ),
                           if (office.id == provider.activeOfficeId)
                             TextButton.icon(

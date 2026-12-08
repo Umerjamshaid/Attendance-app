@@ -48,6 +48,8 @@ class OfficePlanLimitException extends CompanyException {
 
 enum CompanyEmailCode { invitation, recovery }
 
+typedef OfficeGeofence = ({double latitude, double longitude, int radius});
+
 class AttendancePolicy {
   const AttendancePolicy({
     this.mode = 'period',
@@ -63,6 +65,13 @@ class AttendancePolicy {
 
 /// Company integrations are injected; the private entrypoint keeps legacy services.
 abstract class CompanyBackend {
+  bool get supportsOfficeGeofence => false;
+
+  Future<OfficeGeofence?> officeGeofence() async =>
+      throw const CompanyException('Check-in area settings are unavailable.');
+
+  Future<void> saveOfficeGeofence(OfficeGeofence? fence) async =>
+      throw const CompanyException('Check-in area settings are unavailable.');
   OfficeWorkService? get officeWork => null;
   bool get supportsAttendanceReports => false;
   Future<DateTime?> attendanceReportToday() async => null;

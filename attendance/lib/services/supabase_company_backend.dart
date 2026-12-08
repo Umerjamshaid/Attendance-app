@@ -128,6 +128,30 @@ class SupabaseCompanyBackend extends CompanyBackend {
   @override
   bool get supportsOffices => true;
   @override
+  bool get supportsOfficeGeofence => _officeId != null;
+
+  @override
+  Future<OfficeGeofence?> officeGeofence() => _guard(() async {
+    final row = await _rpc('office_geofence', params: {'p_office': _office});
+    if (row == null) return null;
+    return (
+      latitude: (row['latitude'] as num).toDouble(),
+      longitude: (row['longitude'] as num).toDouble(),
+      radius: row['radius_meters'] as int,
+    );
+  });
+
+  @override
+  Future<void> saveOfficeGeofence(OfficeGeofence? fence) => _guard(() async {
+    await _rpc('office_geofence', params: {
+      'p_office': _office,
+      'p_write': true,
+      'p_lat': fence?.latitude,
+      'p_lng': fence?.longitude,
+      'p_radius': fence?.radius,
+    });
+  });
+  @override
   late final OfficeWorkService? officeWork = _officeId == null || _userId == null
       ? null
       : OfficeWorkService(client, _officeId, _userId, () {
@@ -353,6 +377,10 @@ class SupabaseCompanyBackend extends CompanyBackend {
       _throwOfficePlanError(code);
       throw CompanyException(switch (code) {
         'window_closed' => 'The attendance window is closed.',
+        'outside_office_area' =>
+          'You are outside the check-in area. Move closer to your office and try again.',
+        'office_location_uncertain' =>
+          'GPS is not accurate enough to confirm your location. Move somewhere with a clearer signal and try again.',
         'inactive' => 'Your company access is inactive. Contact an admin.',
         'forbidden' => 'You do not have permission for this action.',
         'duplicate_employee' =>
