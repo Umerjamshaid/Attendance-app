@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Owners can independently enable weekly scheduling and a Daily updates feed
+  in Settings > Office workspace. Admins can set recurring workdays, review
+  leave requests and see today's expected, excused and late check-ins.
+  Check-in-only offices do not need to enable either feature.
+
 - Admins of offices with reports enabled can export check-ins for an office or
   one employee as CSV or PDF. Exports exclude photos, GPS and device details.
 

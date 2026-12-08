@@ -7,6 +7,7 @@ import '../models/office_check_in_activity.dart';
 import '../models/office_model.dart';
 import '../models/office_plan_usage.dart';
 import 'network_status.dart';
+import 'office_work_service.dart';
 
 class CompanyException implements Exception {
   const CompanyException(this.message);
@@ -62,6 +63,7 @@ class AttendancePolicy {
 
 /// Company integrations are injected; the private entrypoint keeps legacy services.
 abstract class CompanyBackend {
+  OfficeWorkService? get officeWork => null;
   bool get supportsAttendanceReports => false;
   Future<DateTime?> attendanceReportToday() async => null;
   Future<AttendanceReport> attendanceReport(DateTime start, DateTime end, {String? employee}) async =>

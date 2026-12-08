@@ -1,0 +1,39 @@
+<Rive version="1" kind="fragment">
+    <Artboard defaultStateMachineId="0:7" styleId="0:5" width="96" height="96" name="Update sent" id="0:2">
+        <LayoutComponentStyle name="Artboard Style" id="0:5"/>
+
+        <Node x="48" y="48" name="Stamp" id="0:20">
+          <Shape x="-9" y="4" rotation="0.7854" name="Check in"><Rectangle width="21" height="7" cornerRadiusTL="3"/><Fill><SolidColor colorValue="FF123E37"/></Fill></Shape>
+          <Shape x="7" y="-1" rotation="-0.7854" name="Check out"><Rectangle width="35" height="7" cornerRadiusTL="3"/><Fill><SolidColor colorValue="FF123E37"/></Fill></Shape>
+          <Shape name="Seal"><Ellipse width="74" height="74"/><Fill><SolidColor colorValue="FF96E3BE"/></Fill></Shape>
+        </Node>
+
+        <StateMachine name="State Machine 1" id="0:7">
+            <StateMachineLayer name="Layer 1" id="0:8">
+                <AnyState x="200" y="-120"/>
+                <ExitState x="400" y="-120"/>
+                <EntryState>
+                    <StateTransition stateToId="0:12"/>
+                </EntryState>
+                <AnimationState x="200" animationId="0:6" id="0:12"/>
+            </StateMachineLayer>
+        </StateMachine>
+
+        <LinearAnimation duration="30" name="Stamp settles" id="0:6">
+            <KeyedObject objectId="0:20">
+              <KeyedProperty propertyKey="16">
+                <KeyFrameDouble frame="0" value="0.45" interpolationType="linear"/>
+                <KeyFrameDouble frame="9" value="1.12" interpolationType="linear"/>
+                <KeyFrameDouble frame="17" value="0.97" interpolationType="linear"/>
+                <KeyFrameDouble frame="25" value="1"/>
+              </KeyedProperty>
+              <KeyedProperty propertyKey="17">
+                <KeyFrameDouble frame="0" value="0.45" interpolationType="linear"/>
+                <KeyFrameDouble frame="9" value="1.12" interpolationType="linear"/>
+                <KeyFrameDouble frame="17" value="0.97" interpolationType="linear"/>
+                <KeyFrameDouble frame="25" value="1"/>
+              </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+    </Artboard>
+</Rive>

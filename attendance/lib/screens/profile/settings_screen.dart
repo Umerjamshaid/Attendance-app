@@ -22,6 +22,7 @@ import 'privacy_screen.dart';
 import 'profile_details_screen.dart';
 import 'settings_layout.dart';
 import 'settings_sheets.dart';
+import '../office/office_work_screen.dart';
 import 'support_section.dart';
 import 'whats_new_screen.dart';
 import 'account_edit_screen.dart';
@@ -158,6 +159,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         !auth.isPreview &&
         context.select((NetworkStatus? status) => status?.offline ?? false);
     final user = auth.currentUser;
+    final scope = auth.officeScopeKey;
     final (mode, palette) = context.select(
       (ThemeProvider provider) => (provider.mode, provider.palette),
     );
@@ -232,6 +234,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
         ],
+        if (auth.backend?.officeWork case final work?)
+          SettingsSection(title: 'Office', rows: [
+            SettingsRow('Office workspace', detail: user?.officeName,
+              onTap: offline ? null : () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => OfficeWorkScreen(work: work, scope: scope),
+              ))),
+          ]),
         SettingsSection(
           title: 'Appearance',
           rows: [
