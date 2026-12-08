@@ -110,7 +110,7 @@ class _OfficeGeofenceScreenState extends State<OfficeGeofenceScreen> {
     });
     try {
       await widget.backend.saveOfficeGeofence(fence);
-      if (_current && ModalRoute.of(context)?.isCurrent == true) {
+      if (mounted && _current && ModalRoute.of(context)?.isCurrent == true) {
         Navigator.pop(context);
       }
     } catch (_) {
