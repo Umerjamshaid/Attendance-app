@@ -16,6 +16,7 @@ import '../models/office_model.dart';
 import '../models/office_plan_usage.dart';
 import 'company_backend.dart';
 import 'network_status.dart';
+import 'office_work_service.dart';
 import 'profile_media.dart';
 
 const _officePlanErrors = {
@@ -126,6 +127,13 @@ class SupabaseCompanyBackend extends CompanyBackend {
   NetworkStatus? get connectionStatus => _session.connection;
   @override
   bool get supportsOffices => true;
+  @override
+  late final OfficeWorkService? officeWork = _officeId == null || _userId == null
+      ? null
+      : OfficeWorkService(client, _officeId, _userId, () {
+          validateContext();
+          _requireConnection();
+        });
   @override
   bool get supportsAttendanceReports => true;
   @override

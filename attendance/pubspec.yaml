@@ -108,6 +108,7 @@ flutter:
     - shaders/arc_sheen.frag
 
   assets:
+    - assets/motion/update_sent.webp
     - assets/cards/
     - assets/licenses/Buzz-Apache-2.0.txt
     - assets/licenses/Inter-OFL.txt
