@@ -2,88 +2,92 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:rive/rive.dart' as rive;
 
 class SignInBackdrop extends StatelessWidget {
   const SignInBackdrop({
     super.key,
     required this.child,
-    this.keyboardVisible = false,
+    this.keyboardInset = 0,
   });
 
   final Widget child;
-  final bool keyboardVisible;
+  final double keyboardInset;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final surface = theme.scaffoldBackgroundColor;
     final canMove =
         !MediaQuery.disableAnimationsOf(context) &&
         TickerMode.valuesOf(context).enabled &&
         ModalRoute.isCurrentOf(context) != false &&
-        !keyboardVisible;
+        keyboardInset == 0;
     final mobile = !kIsWeb && (Platform.isAndroid || Platform.isIOS);
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        IgnorePointer(
-          child: ExcludeSemantics(
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: FractionallySizedBox(
-                widthFactor: 1,
-                heightFactor: .53,
-                alignment: Alignment.topCenter,
-                child: RepaintBoundary(
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Image.asset(
-                        canMove
-                            ? 'assets/rive/afterglow-motion.webp'
-                            : 'assets/rive/afterglow-still.webp',
-                        key: const ValueKey('sign-in-afterglow'),
-                        fit: BoxFit.fill,
-                        gaplessPlayback: true,
-                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark.copyWith(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: const Color(0xff181d11),
+        systemNavigationBarIconBrightness: Brightness.light,
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          IgnorePointer(
+            child: ExcludeSemantics(
+              child: RepaintBoundary(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.asset(
+                      canMove
+                          ? 'assets/rive/afterglow-motion.webp'
+                          : 'assets/rive/afterglow-still.webp',
+                      key: const ValueKey('sign-in-afterglow'),
+                      fit: BoxFit.fill,
+                      gaplessPlayback: true,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+                    if (canMove && mobile)
+                      // Blank GPU frames reveal the fallback. Afterglow's
+                      // darkest authored colors remain fully opaque.
+                      const ColorFiltered(
+                        colorFilter: ColorFilter.matrix([
+                          1,
+                          0,
+                          0,
+                          0,
+                          0,
+                          0,
+                          1,
+                          0,
+                          0,
+                          0,
+                          0,
+                          0,
+                          1,
+                          0,
+                          0,
+                          6,
+                          6,
+                          6,
+                          0,
+                          0,
+                        ]),
+                        child: _LiveAfterglow(),
                       ),
-                      // The baked pass remains visible even if GPU Canvas
-                      // initializes but draws only a flat frame on this device.
-                      if (canMove && mobile)
-                        const Opacity(opacity: .35, child: _LiveAfterglow()),
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            stops: const [0, .25, .71, .94],
-                            colors: [
-                              surface.withValues(
-                                alpha: theme.brightness == Brightness.dark
-                                    ? .52
-                                    : .05,
-                              ),
-                              surface.withValues(
-                                alpha: theme.brightness == Brightness.dark
-                                    ? .59
-                                    : .32,
-                              ),
-                              surface.withValues(alpha: .96),
-                              surface,
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                  ],
                 ),
               ),
             ),
           ),
-        ),
-        SafeArea(child: child),
-      ],
+          SafeArea(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: keyboardInset),
+              child: child,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -154,7 +158,7 @@ class _LiveAfterglowState extends State<_LiveAfterglow> {
         ? const SizedBox.shrink()
         : rive.RiveWidget(
             controller: controller,
-            fit: rive.Fit.cover,
+            fit: rive.Fit.fill,
             alignment: Alignment.topCenter,
           );
   }

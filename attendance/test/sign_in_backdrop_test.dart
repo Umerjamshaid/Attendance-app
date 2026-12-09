@@ -16,8 +16,9 @@ void main() {
                 viewInsets: EdgeInsets.only(bottom: keyboard),
               ),
               child: Scaffold(
+                resizeToAvoidBottomInset: false,
                 body: SignInBackdrop(
-                  keyboardVisible: keyboard > 0,
+                  keyboardInset: keyboard,
                   child: Align(
                     alignment: Alignment.topCenter,
                     child: TextButton(
@@ -33,11 +34,14 @@ void main() {
       }
 
       const artKey = ValueKey('sign-in-afterglow');
+      final backdrop = find.byKey(artKey);
       String asset() =>
           (tester.widget<Image>(find.byKey(artKey)).image as AssetImage)
               .assetName;
       await show();
       expect(asset(), 'assets/rive/afterglow-motion.webp');
+      final fullScreen = tester.getRect(find.byType(Scaffold));
+      expect(tester.getRect(backdrop), fullScreen);
       expect(
         tester
             .getRect(find.byKey(artKey))
@@ -50,6 +54,7 @@ void main() {
       expect(asset(), 'assets/rive/afterglow-still.webp');
       await show(keyboard: 260);
       expect(asset(), 'assets/rive/afterglow-still.webp');
+      expect(tester.getRect(backdrop), fullScreen);
     },
   );
 }

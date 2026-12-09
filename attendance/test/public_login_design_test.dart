@@ -33,6 +33,10 @@ void main() {
         );
         final backdrop = find.byKey(const ValueKey('sign-in-afterglow'));
         expect(
+          Theme.of(tester.element(_field('Work email'))).brightness,
+          Brightness.dark,
+        );
+        expect(
           (tester.widget<Image>(backdrop).image as AssetImage).assetName,
           'assets/rive/afterglow-still.webp',
         );
@@ -49,9 +53,7 @@ void main() {
         await tester.pumpAndSettle();
         await expectLater(
           find.byType(LoginScreen),
-          matchesGoldenFile(
-            'goldens/company_login_${dark ? 'dark' : 'light'}.png',
-          ),
+          matchesGoldenFile('goldens/company_login_dark.png'),
         );
         for (final size in [const Size(320, 640), const Size(800, 600)]) {
           tester.view.physicalSize = size;

@@ -26,6 +26,7 @@ void main() {
       await tester.pumpAndSettle();
       final action = find.byType(FilledButton);
       final field = find.byType(TextField);
+      expect(Theme.of(tester.element(field)).brightness, Brightness.dark);
       expect(
         tester.getTopLeft(action).dy - tester.getBottomLeft(field).dy,
         lessThan(160),
@@ -53,7 +54,7 @@ void main() {
       await tester.pumpAndSettle();
       await expectLater(
         find.byKey(const ValueKey('login-preview')),
-        matchesGoldenFile('goldens/login_${dark ? 'dark' : 'light'}.png'),
+        matchesGoldenFile('goldens/login_dark.png'),
       );
     });
   }

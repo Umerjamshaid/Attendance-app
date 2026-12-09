@@ -143,7 +143,7 @@ class _LoginScreenState extends State<LoginScreen>
 
   @override
   Widget build(BuildContext context) {
-    final theme = utilitySurfaceThemeData(AppTypography.themeOf(context));
+    final theme = utilitySurfaceThemeData(AppTheme.darkTheme);
     final colors = theme.colorScheme;
     return AutofillGroup(
       child: Theme(
@@ -167,9 +167,9 @@ class _LoginScreenState extends State<LoginScreen>
     final isLoading = auth.status == AuthStatus.authenticating;
 
     return Scaffold(
-      resizeToAvoidBottomInset: true,
+      resizeToAvoidBottomInset: false,
       body: SignInBackdrop(
-        keyboardVisible: MediaQuery.viewInsetsOf(context).bottom > 0,
+        keyboardInset: MediaQuery.viewInsetsOf(context).bottom,
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
@@ -186,7 +186,7 @@ class _LoginScreenState extends State<LoginScreen>
                         position: _riseIn,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
-                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisAlignment: MainAxisAlignment.end,
                           children: [
                             const _BrandHeader(),
                             const SizedBox(height: 28),
@@ -199,6 +199,7 @@ class _LoginScreenState extends State<LoginScreen>
                                   fontFamily: AppTypography.expressiveFamily,
                                   fontSize: 28,
                                   color: context.colors.onSurface,
+                                  shadows: _artTextShadows,
                                 ),
                               ),
                             ),
@@ -577,6 +578,11 @@ class _LoginMethod extends StatelessWidget {
   );
 }
 
+const _artTextShadows = [
+  Shadow(color: Color(0xff181d11), blurRadius: 4),
+  Shadow(color: Colors.black87, blurRadius: 3, offset: Offset(0, 1)),
+];
+
 class _BrandHeader extends StatelessWidget {
   const _BrandHeader();
 
@@ -595,6 +601,7 @@ class _BrandHeader extends StatelessWidget {
                 AppInfo.name,
                 style: AppTypography.title.copyWith(
                   color: context.colors.onSurface,
+                  shadows: _artTextShadows,
                 ),
               ),
               const SizedBox(height: 2),
@@ -602,6 +609,7 @@ class _BrandHeader extends StatelessWidget {
                 'Office attendance',
                 style: AppTypography.caption.copyWith(
                   color: context.colors.onSurfaceVariant,
+                  shadows: _artTextShadows,
                 ),
               ),
             ],

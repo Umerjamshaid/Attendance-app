@@ -519,9 +519,10 @@ session routing are unchanged in this checkpoint.
 
 ## Afterglow Sign-in
 
-- Sign-in layers the form over `assets/rive/afterglow.riv` (Afterglow /
-  Playback) on Android and iOS using Rive 0.14.11. The lower scrim uses the active
-  theme's scaffold color. The native splash and launch gate are unchanged.
+- Sign-in uses a dark form over the full `assets/rive/afterglow.riv` scene
+  (Afterglow / Playback) on Android and iOS using Rive 0.14.11. No scrim or
+  vertical crop. This does not change the user's theme after sign-in.
+  The native splash and launch gate are unchanged.
 - The local WebP backdrop protects against unavailable or blank GPU Canvas
   renders; its frames use the exact embedded Afterglow shader, the fabric look
   (2), and one sweep of the phase uniform. Reduced motion, an obscured sign-in
