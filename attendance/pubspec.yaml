@@ -78,6 +78,7 @@ dependencies:
   flutter_file_dialog: ^3.3.6
   csv: 8.0.2
   pdf: 3.12.0
+  rive: ^0.14.11
   
 
 dev_dependencies:
@@ -108,6 +109,9 @@ flutter:
     - shaders/arc_sheen.frag
 
   assets:
+    - assets/rive/afterglow.riv
+    - assets/rive/afterglow-motion.webp
+    - assets/rive/afterglow-still.webp
     - assets/motion/update_sent.webp
     - assets/cards/
     - assets/licenses/Buzz-Apache-2.0.txt

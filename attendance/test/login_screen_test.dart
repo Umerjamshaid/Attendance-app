@@ -34,13 +34,22 @@ void main() {
         tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
         isTrue,
       );
-      final mark = find.byType(Image);
-      await tester.runAsync(
-        () => precacheImage(
+      final mark = find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.key != const ValueKey('sign-in-afterglow'),
+      );
+      final backdrop = find.byKey(const ValueKey('sign-in-afterglow'));
+      await tester.runAsync(() async {
+        await precacheImage(
           tester.widget<Image>(mark).image,
           tester.element(mark),
-        ),
-      );
+        );
+        await precacheImage(
+          tester.widget<Image>(backdrop).image,
+          tester.element(backdrop),
+        );
+      });
       await tester.pumpAndSettle();
       await expectLater(
         find.byKey(const ValueKey('login-preview')),

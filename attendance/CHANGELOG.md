@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Afterglow, the Rive artwork, plays behind sign-in without delaying the native
+  splash. Reduced motion uses a still; existing check-in and Profile effects stay.
+
 - Office owners can set an optional check-in area. The server checks the office
   radius and GPS accuracy before uploading photo evidence, and verifies the
   area again when saving. Offices with the setting off are unchanged.

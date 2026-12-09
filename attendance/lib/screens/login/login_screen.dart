@@ -21,6 +21,7 @@ import '../profile/account_edit_screen.dart';
 import 'email_code_screen.dart';
 import '../../services/company_backend.dart';
 import 'office_code_screen.dart';
+import 'sign_in_backdrop.dart';
 
 class UpperCaseTextFormatter extends TextInputFormatter {
   @override
@@ -167,7 +168,8 @@ class _LoginScreenState extends State<LoginScreen>
 
     return Scaffold(
       resizeToAvoidBottomInset: true,
-      body: SafeArea(
+      body: SignInBackdrop(
+        keyboardVisible: MediaQuery.viewInsetsOf(context).bottom > 0,
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
