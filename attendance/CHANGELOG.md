@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Full-screen Rive Afterglow plays behind the dark sign-in page without
+  delaying startup. Reduced motion uses a still. App theme preferences,
+  check-in and Profile effects are unchanged.
+
 - Office owners can set an optional check-in area. The server checks the office
   radius and GPS accuracy before uploading photo evidence, and verifies the
   area again when saving. Offices with the setting off are unchanged.

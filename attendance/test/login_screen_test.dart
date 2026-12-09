@@ -26,6 +26,7 @@ void main() {
       await tester.pumpAndSettle();
       final action = find.byType(FilledButton);
       final field = find.byType(TextField);
+      expect(Theme.of(tester.element(field)).brightness, Brightness.dark);
       expect(
         tester.getTopLeft(action).dy - tester.getBottomLeft(field).dy,
         lessThan(160),
@@ -34,17 +35,26 @@ void main() {
         tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
         isTrue,
       );
-      final mark = find.byType(Image);
-      await tester.runAsync(
-        () => precacheImage(
+      final mark = find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.key != const ValueKey('sign-in-afterglow'),
+      );
+      final backdrop = find.byKey(const ValueKey('sign-in-afterglow'));
+      await tester.runAsync(() async {
+        await precacheImage(
           tester.widget<Image>(mark).image,
           tester.element(mark),
-        ),
-      );
+        );
+        await precacheImage(
+          tester.widget<Image>(backdrop).image,
+          tester.element(backdrop),
+        );
+      });
       await tester.pumpAndSettle();
       await expectLater(
         find.byKey(const ValueKey('login-preview')),
-        matchesGoldenFile('goldens/login_${dark ? 'dark' : 'light'}.png'),
+        matchesGoldenFile('goldens/login_dark.png'),
       );
     });
   }

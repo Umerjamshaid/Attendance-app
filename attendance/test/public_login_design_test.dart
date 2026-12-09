@@ -26,19 +26,34 @@ void main() {
       'company Login ${dark ? 'dark' : 'light'} design and responsive form',
       (tester) async {
         await _mount(tester, _Backend(), dark: dark);
-        final mark = find.byType(Image);
-        await tester.runAsync(
-          () => precacheImage(
+        final mark = find.byWidgetPredicate(
+          (widget) =>
+              widget is Image &&
+              widget.key != const ValueKey('sign-in-afterglow'),
+        );
+        final backdrop = find.byKey(const ValueKey('sign-in-afterglow'));
+        expect(
+          Theme.of(tester.element(_field('Work email'))).brightness,
+          Brightness.dark,
+        );
+        expect(
+          (tester.widget<Image>(backdrop).image as AssetImage).assetName,
+          'assets/rive/afterglow-still.webp',
+        );
+        await tester.runAsync(() async {
+          await precacheImage(
             tester.widget<Image>(mark).image,
             tester.element(mark),
-          ),
-        );
+          );
+          await precacheImage(
+            tester.widget<Image>(backdrop).image,
+            tester.element(backdrop),
+          );
+        });
         await tester.pumpAndSettle();
         await expectLater(
           find.byType(LoginScreen),
-          matchesGoldenFile(
-            'goldens/company_login_${dark ? 'dark' : 'light'}.png',
-          ),
+          matchesGoldenFile('goldens/company_login_dark.png'),
         );
         for (final size in [const Size(320, 640), const Size(800, 600)]) {
           tester.view.physicalSize = size;
@@ -58,6 +73,19 @@ void main() {
       },
     );
   }
+
+  testWidgets('the keyboard pauses the animated sign-in background', (
+    tester,
+  ) async {
+    await _mount(tester, _Backend(), reduced: false);
+    const key = ValueKey('sign-in-afterglow');
+    String asset() =>
+        (tester.widget<Image>(find.byKey(key)).image as AssetImage).assetName;
+    expect(asset(), 'assets/rive/afterglow-motion.webp');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 250);
+    await tester.pump();
+    expect(asset(), 'assets/rive/afterglow-still.webp');
+  });
 
   testWidgets(
     'password visibility, next focus and existing validation stay intact',
