@@ -23,7 +23,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('Login uses both app themes at 320dp with 2x text', (
+  testWidgets('Login keeps its dark design with 2x text', (
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues({'theme_mode': 'dark'});
@@ -70,7 +70,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester.widget<Material>(background).color,
-      AppTheme.theme.scaffoldBackgroundColor,
+      AppTheme.darkTheme.scaffoldBackgroundColor,
     );
     expect(tester.takeException(), isNull);
   });

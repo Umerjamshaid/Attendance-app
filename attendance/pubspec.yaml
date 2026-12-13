@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.1.1+2028
+version: 1.1.2+8039
 
 environment:
   sdk: ^3.13.0
@@ -78,7 +78,7 @@ dependencies:
   flutter_file_dialog: ^3.3.6
   csv: 8.0.2
   pdf: 3.12.0
-  rive: ^0.14.11
+  video_player: ^2.12.0
   
 
 dev_dependencies:
@@ -109,8 +109,8 @@ flutter:
     - shaders/arc_sheen.frag
 
   assets:
-    - assets/rive/afterglow.riv
-    - assets/rive/afterglow-motion.webp
+    - CHANGELOG.md
+    - assets/rive/afterglow-loop.mp4
     - assets/rive/afterglow-still.webp
     - assets/motion/update_sent.webp
     - assets/cards/

@@ -47,6 +47,8 @@ const _panelCopy = {
 
 void main() {
   setUpAll(loadTestFonts);
+  // This opt-in test lives outside test/ to avoid regenerating assets in CI.
+  // ignore: invalid_use_of_visible_for_testing_member
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   final screens = _readmeGallery
@@ -67,10 +69,12 @@ void main() {
   for (final (tab, file, palette, brightness) in screens) {
     testWidgets('capture $file using fictional data', (tester) async {
       if (_readmeGallery) {
+        // ignore: invalid_use_of_visible_for_testing_member
         SharedPreferences.setMockInitialValues({
           'theme_palette': palette.name,
           'theme_mode': brightness.name,
         });
+        // ignore: invalid_use_of_visible_for_testing_member
         PackageInfo.setMockInitialValues(
           appName: 'Attendance',
           packageName: 'com.example.attendance',

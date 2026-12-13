@@ -26,7 +26,17 @@ Map<String, Object> _release(
 }) => {'tag_name': tag, 'body': body, 'draft': false, 'prerelease': prerelease};
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('bundled highlights match only the installed version', () async {
+    final service = ReleaseNotesService();
+    final notes = await service.bundledHighlights('1.1.2');
+    expect(notes, contains('History calendar'));
+    expect(notes, contains('Afterglow'));
+    expect(notes, isNot(contains('### Details')));
+    expect(await service.bundledHighlights('1.1.20'), isNull);
+  });
 
   testWidgets(
     'Settings renders matching Markdown without loading remote images',

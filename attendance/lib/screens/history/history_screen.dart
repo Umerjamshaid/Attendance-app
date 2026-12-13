@@ -10,6 +10,7 @@ import 'package:attendance/providers/auth_provider.dart';
 import 'package:attendance/widgets/user-profile/profile_section_card.dart';
 import 'package:attendance/widgets/demo_mode_notice.dart';
 import 'package:attendance/widgets/history/check_in_replay.dart';
+import 'package:attendance/widgets/history/history_calendar.dart';
 import 'package:attendance/widgets/history/history_subgroups.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -35,13 +36,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
   List<AttendanceRecord>? _cachedRecords;
   int _cachedLength = -1;
   String? _cachedFirstId;
+  int? _cachedYear;
   List<AttendanceGroup> _cachedGroups = const [];
+  DateTime? _selectedDay;
 
   @override
   void initState() {
     super.initState();
     _scroll.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final userId = context.read<AuthProvider>().currentUser?.id;
       final historyProvider = context.read<AttendanceHistoryProvider>();
 
@@ -69,15 +73,18 @@ class _HistoryScreenState extends State<HistoryScreen> {
   List<AttendanceGroup> _groupsFor(AttendanceHistoryProvider provider) {
     final records = provider.records;
     final firstId = records.isEmpty ? null : records.first.id;
+    final year = provider.today.year;
     if (identical(_cachedRecords, records) &&
         _cachedLength == records.length &&
-        _cachedFirstId == firstId) {
+        _cachedFirstId == firstId &&
+        _cachedYear == year) {
       return _cachedGroups;
     }
 
     _cachedRecords = records;
     _cachedLength = records.length;
     _cachedFirstId = firstId;
+    _cachedYear = year;
     _cachedGroups = provider.groups;
     return _cachedGroups;
   }
@@ -90,10 +97,32 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
   }
 
+  Future<void> _openCalendar(AttendanceHistoryProvider history) async {
+    final day = await showHistoryCalendar(
+      context,
+      today: history.today,
+      recordedDays: {for (final group in _groupsFor(history)) group.day},
+      selectedDay: _selectedDay,
+    );
+    if (mounted && day != null) _filterByDay(day);
+  }
+
+  void _filterByDay(DateTime? day) {
+    if (_selectedDay == day) return;
+    setState(() => _selectedDay = day);
+    if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.minScrollExtent);
+  }
+
   @override
   Widget build(BuildContext context) {
     final historyProvider = context.watch<AttendanceHistoryProvider>();
-    final groups = _groupsFor(historyProvider);
+    final allGroups = _groupsFor(historyProvider);
+    final selectedDay = _selectedDay;
+    final groups = selectedDay == null
+        ? allGroups
+        : allGroups.where((group) => group.day == selectedDay).toList();
+    final historyReady =
+        !historyProvider.isLoading && historyProvider.error == null;
 
     final width = MediaQuery.sizeOf(context).width;
     final sidePad = width > _contentMaxWidth
@@ -119,10 +148,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
               _AttendanceRecordRow(record: record),
           leadingSlivers: [
             _buildSliverAppBar(
-              !historyProvider.isLoading &&
-                      historyProvider.error == null &&
-                      historyProvider.records.isNotEmpty
+              openReplay: historyReady && allGroups.isNotEmpty
                   ? () => showCheckInReplay(context, historyProvider.records)
+                  : null,
+              openCalendar: historyReady && allGroups.isNotEmpty
+                  ? () => _openCalendar(historyProvider)
                   : null,
             ),
             if (historyProvider.isDemoMode)
@@ -150,6 +180,31 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 ),
               ),
             ),
+            if (selectedDay != null)
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  sidePad + ProfileUi.gutter,
+                  4,
+                  sidePad + ProfileUi.gutter,
+                  8,
+                ),
+                sliver: SliverToBoxAdapter(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: InputChip(
+                      label: Text(
+                        MaterialLocalizations.of(context)
+                            .formatShortDate(selectedDay),
+                      ),
+                      selected: true,
+                      showCheckmark: false,
+                      deleteIcon: const Icon(AppIcons.x, size: 16),
+                      deleteButtonTooltipMessage: 'Clear date filter',
+                      onDeleted: () => _filterByDay(null),
+                    ),
+                  ),
+                ),
+              ),
             if (historyProvider.isLoading)
               const SliverFillRemaining(
                 hasScrollBody: false,
@@ -176,8 +231,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 hasScrollBody: false,
                 child: _EmptyState(
                   icon: AppIcons.history,
-                  title: 'No history yet',
-                  subtitle: 'Your attendance activity will show up here.',
+                  title: selectedDay == null
+                      ? 'No history yet'
+                      : 'No records on this date',
+                  subtitle: selectedDay == null
+                      ? 'Your attendance activity will show up here.'
+                      : 'Clear the date filter to see all history.',
                   onRefresh: _onRefresh,
                 ),
               )
@@ -189,7 +248,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  Widget _buildSliverAppBar(VoidCallback? openReplay) {
+  Widget _buildSliverAppBar({
+    required VoidCallback? openReplay,
+    required VoidCallback? openCalendar,
+  }) {
     return SliverAppBar(
       pinned: true,
       automaticallyImplyLeading: false,
@@ -202,6 +264,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
         style: ProfileUi.body(context, weight: FontWeight.w600),
       ),
       actions: [
+        if (openCalendar != null)
+          IconButton(
+            tooltip: 'Filter by date',
+            onPressed: openCalendar,
+            icon: const Icon(
+              AppIcons.calendar,
+              size: AppLayout.compactIconSize,
+            ),
+          ),
         if (openReplay != null)
           IconButton(
             tooltip: 'Check-in replay',
@@ -215,7 +286,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           valueListenable: _scrolled,
           builder: (_, scrolled, _) => AnimatedOpacity(
             opacity: scrolled ? 1 : 0,
-            duration: const Duration(milliseconds: 150),
+            duration: AppMotion.duration(context, AppMotion.fast),
             child: Divider(
               height: 1,
               thickness: 1,

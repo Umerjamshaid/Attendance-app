@@ -1,0 +1,168 @@
+import 'package:attendance/config/app_theme.dart';
+import 'package:attendance/models/attendance_record_model.dart';
+import 'package:attendance/providers/attendance_history_provider.dart';
+import 'package:attendance/providers/auth_provider.dart';
+import 'package:attendance/screens/history/history_screen.dart';
+import 'package:attendance/services/attendance_service.dart';
+import 'package:attendance/services/preview_company_backend.dart';
+import 'package:attendance/widgets/history/history_subgroups.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/overview_fonts.dart';
+import 'support/test_fonts.dart';
+
+void main() {
+  setUpAll(() async {
+    await loadTestFonts();
+    await loadOverviewFonts();
+  });
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets(
+    'month browsing filters full dates and clearing restores history',
+    (tester) async {
+      await _mount(tester);
+      List<AttendanceGroup> groups() =>
+          tester.widget<HistorySubgroups>(find.byType(HistorySubgroups)).groups;
+      final daysBefore = groups().map((group) => group.day).toList();
+      expect(daysBefore, containsAll([DateTime.utc(2020, 10, 1), _selected]));
+      expect(
+        groups().singleWhere((group) => group.day == _selected).records,
+        hasLength(2),
+      );
+
+      await _open(tester);
+      expect(find.text('November 2026'), findsOneWidget);
+      await tester.tap(find.byTooltip('Next month'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.text('November 2026'), findsOneWidget);
+      await tester.tap(_day(DateTime.utc(2026, 11, 6)));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsOneWidget);
+      await tester.tap(find.byTooltip('Previous month'));
+      await tester.pumpAndSettle();
+      expect(find.text('October 2026'), findsOneWidget);
+      await tester.tap(_day(_selected));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(groups().map((group) => group.day), [_selected]);
+      expect(groups().single.records, hasLength(2));
+      expect(find.text('Overall rate'), findsOneWidget);
+      expect(find.byTooltip('Check-in replay'), findsOneWidget);
+
+      await _open(tester);
+      expect(find.text('October 2026'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(groups().single.day, _selected);
+      await tester.tap(find.byTooltip('Clear date filter'));
+      await tester.pumpAndSettle();
+      expect(groups().map((group) => group.day), daysBefore);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  for (final dark in [false, true]) {
+    testWidgets('calendar ${dark ? 'dark' : 'light'} and large text', (
+      tester,
+    ) async {
+      await _mount(tester, dark: dark, reducedMotion: true);
+      await _open(tester);
+      await expectLater(
+        find.byType(BottomSheet),
+        matchesGoldenFile(
+          'goldens/history_calendar_${dark ? 'dark' : 'light'}.png',
+        ),
+      );
+      tester.view.physicalSize = const Size(320, 540);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      await tester.pumpAndSettle();
+      final day = _day(DateTime.utc(2026, 11, 3));
+      await tester.ensureVisible(day);
+      expect(tester.getSize(day).width, greaterThanOrEqualTo(44));
+      expect(tester.getSize(day).height, greaterThanOrEqualTo(44));
+      expect(day.hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+}
+
+final _selected = DateTime.utc(2026, 10, 1);
+
+Finder _day(DateTime day) => find.descendant(
+  of: find.byType(BottomSheet),
+  matching: find.byKey(ValueKey(day)),
+);
+
+Future<void> _open(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Filter by date'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _mount(
+  WidgetTester tester, {
+  bool dark = false,
+  bool reducedMotion = false,
+}) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(390, 844);
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  final backend = _CalendarBackend();
+  final auth = AuthProvider(backend: backend);
+  final history = AttendanceHistoryProvider(
+    service: AttendanceService(backend: backend),
+  );
+  addTearDown(auth.dispose);
+  addTearDown(history.dispose);
+  await history.loadHistory('DEMO001');
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: auth),
+        ChangeNotifierProvider.value(value: history),
+      ],
+      child: MaterialApp(
+        theme: dark ? AppTheme.darkTheme : AppTheme.theme,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(disableAnimations: reducedMotion),
+          child: child!,
+        ),
+        home: const HistoryScreen(),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+class _CalendarBackend extends PreviewCompanyBackend {
+  @override
+  bool get isPreview => false;
+
+  @override
+  DateTime get companyNow => DateTime.utc(2026, 11, 6, 12);
+
+  @override
+  Future<List<AttendanceRecord>> history({
+    String? employeeId,
+    bool todayOnly = false,
+  }) async => [
+    for (final day in [5, 4, 3, 2])
+      _record('november-$day', DateTime.utc(2026, 11, day, 9)),
+    _record('october-afternoon', _selected.add(const Duration(hours: 14))),
+    _record('october-morning', _selected.add(const Duration(hours: 9))),
+    _record('older-october', DateTime.utc(2020, 10, 1, 9)),
+  ];
+
+  AttendanceRecord _record(String id, DateTime timestamp) => AttendanceRecord(
+    id: id,
+    userId: 'DEMO001',
+    isPresent: true,
+    timestamp: timestamp,
+    device: 'Sample Android device',
+  );
+}

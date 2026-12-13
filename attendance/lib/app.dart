@@ -151,6 +151,16 @@ class _LaunchGateState extends State<_LaunchGate> {
     });
   }
 
+  Version? _seenVersion(Object? saved) {
+    if (saved is! String) return null;
+    try {
+      // Some older builds stored a version and build number in this marker.
+      return Version.parse(saved.split('+').first);
+    } on FormatException {
+      return null;
+    }
+  }
+
   Future<void> _checkRelease() async {
     try {
       final (info, preferences) = await (
@@ -158,11 +168,7 @@ class _LaunchGateState extends State<_LaunchGate> {
         SharedPreferences.getInstance(),
       ).wait;
       final current = Version.parse(info.version);
-      final saved = preferences.getString(_seenReleaseKey);
-      // Older builds stored the build number along with the release version.
-      final previous = saved == null
-          ? null
-          : Version.parse(saved.split('+').first);
+      final previous = _seenVersion(preferences.get(_seenReleaseKey));
       if (previous != null && current <= previous) {
         _checkedRelease = true;
         return;
@@ -184,7 +190,16 @@ class _LaunchGateState extends State<_LaunchGate> {
             auth.needsPasswordSetup) {
           return;
         }
-        await showWhatsNewSheet(context, info);
+        final dismissed = showWhatsNewSheet(context, info);
+        _checkedRelease = true;
+        // The route is already presented. Remember it even if the user closes
+        // the app rather than dismissing the sheet.
+        try {
+          await preferences.setString(_seenReleaseKey, current.toString());
+        } finally {
+          await dismissed;
+        }
+        return;
       }
       _checkedRelease = await preferences.setString(
         _seenReleaseKey,

@@ -1,9 +1,13 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+val productionSigning = providers.gradleProperty("attendanceProductionSigning").orNull == "true"
 
 android {
     namespace = "com.example.attendance"
@@ -30,11 +34,30 @@ android {
         versionName = flutter.versionName
     }
 
+    if (productionSigning) {
+        val signingFile = rootProject.file("key.properties")
+        require(signingFile.isFile) { "Production signing requires android/key.properties." }
+        val signing = Properties().apply { signingFile.inputStream().use { load(it) } }
+        fun signingValue(name: String): String =
+            signing.getProperty(name)?.takeIf { it.isNotBlank() }
+                ?: error("Production signing requires $name in android/key.properties.")
+
+        signingConfigs.create("production") {
+            storeFile = rootProject.file(signingValue("storeFile")).also {
+                require(it.isFile) { "The production keystore file does not exist." }
+            }
+            storePassword = signingValue("storePassword")
+            keyAlias = signingValue("keyAlias")
+            keyPassword = signingValue("keyPassword")
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Retain signing compatibility with existing sideloaded tester builds.
+            signingConfig = signingConfigs.getByName(
+                if (productionSigning) "production" else "debug"
+            )
         }
     }
 }

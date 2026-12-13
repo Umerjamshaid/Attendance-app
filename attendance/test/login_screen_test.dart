@@ -35,6 +35,8 @@ void main() {
         tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
         isTrue,
       );
+      // Capture the resting form without a blinking insertion cursor.
+      tester.widget<TextField>(field).focusNode!.unfocus();
       final mark = find.byWidgetPredicate(
         (widget) =>
             widget is Image &&

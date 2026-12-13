@@ -2,8 +2,29 @@
 
 ## Unreleased
 
-- Full-screen Rive Afterglow plays behind the dark sign-in page without
-  delaying startup. Reduced motion uses a still. App theme preferences,
+## 1.1.2 - 2026-12-13
+
+### Highlights
+
+- **History calendar:** Browse months and tap a marked date to filter your
+  records. Clear the date filter to return to all history. Days without a
+  record are not marked absent.
+- **Smoother sign-in:** Afterglow is sharper and loops continuously. Reduce
+  Motion shows a matching still instead.
+- **What's New:** The sheet opens once on Home after an app version upgrade.
+  These notes are bundled and available offline.
+- **Office tools:** Where enabled by your office, use the check-in area,
+  recurring workdays, daily updates, or attendance exports.
+- **Fixes:** History keeps dates from different years separate and fits the
+  calendar controls at larger text sizes.
+
+### Details
+
+- History can filter records by date from a month calendar. Only recorded
+  dates are selectable, and the overview and Check-in Replay are unchanged.
+
+- The dark sign-in screen uses a sharper, continuous loop rendered from
+  Rive Afterglow. Reduced motion uses a matching still. App theme preferences,
   check-in and Profile effects are unchanged.
 
 - Office owners can set an optional check-in area. The server checks the office
@@ -62,6 +83,9 @@
   configured, or an available email app. The address and draft remain copyable.
 - Profile banners decode for their displayed width and screen density, without
   changing cached GIF originals or attendance evidence.
+
+- Added an opt-in production signing configuration. The compatible tester APK
+  retains the signing certificate used by previous test builds.
 
 ## 1.1.1
 

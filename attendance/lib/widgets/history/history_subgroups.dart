@@ -34,7 +34,7 @@ class HistorySubgroups extends StatefulWidget {
 
 class _HistorySubgroupsState extends State<HistorySubgroups> {
   final _viewportKey = GlobalKey();
-  final _motions = <String, _GroupMotion>{};
+  final _motions = <DateTime, _GroupMotion>{};
   bool _updateScheduled = false;
   double _headerHeight = 48;
   bool _reduceMotion = false;
@@ -54,7 +54,7 @@ class _HistorySubgroupsState extends State<HistorySubgroups> {
   }
 
   void _syncGroups() {
-    final dates = widget.groups.map((group) => group.date).toSet();
+    final dates = widget.groups.map((group) => group.day).toSet();
     for (final date in _motions.keys.toList()) {
       if (!dates.contains(date)) _motions.remove(date)!.dispose();
     }
@@ -77,7 +77,7 @@ class _HistorySubgroupsState extends State<HistorySubgroups> {
     if (viewport is! RenderBox || !viewport.hasSize) return;
     final top = viewport.localToGlobal(Offset.zero).dy + widget.pinnedTop;
     for (var index = 0; index < widget.groups.length; index++) {
-      final motion = _motions[widget.groups[index].date]!;
+      final motion = _motions[widget.groups[index].day]!;
       final bottom = motion.bottomKey.currentContext?.findRenderObject();
       var radius = 0.0;
       if (bottom is RenderBox && bottom.hasSize) {
@@ -93,7 +93,7 @@ class _HistorySubgroupsState extends State<HistorySubgroups> {
       }
       var opacity = 1.0;
       if (!_reduceMotion && index < widget.groups.length - 1) {
-        final next = _motions[widget.groups[index + 1].date]!
+        final next = _motions[widget.groups[index + 1].day]!
             .headerKey
             .currentContext
             ?.findRenderObject();
@@ -162,13 +162,13 @@ class _HistorySubgroupsState extends State<HistorySubgroups> {
             ...widget.leadingSlivers,
             for (final group in widget.groups)
               SliverPadding(
-                key: ValueKey('history-group:${group.date}'),
+                key: ValueKey(group.day),
                 padding: EdgeInsets.symmetric(horizontal: widget.sidePadding),
                 sliver:
                     ValueListenableBuilder<
                       ({double opacity, double bottomRadius})
                     >(
-                      valueListenable: _motions[group.date]!.visual,
+                      valueListenable: _motions[group.day]!.visual,
                       builder: (_, visual, child) => SliverOpacity(
                         opacity: visual.opacity,
                         sliver: child!,
@@ -179,7 +179,7 @@ class _HistorySubgroupsState extends State<HistorySubgroups> {
                             pinned: true,
                             delegate: _DateHeader(
                               date: group.date,
-                              motion: _motions[group.date]!,
+                              motion: _motions[group.day]!,
                               height: _headerHeight,
                               textStyle: style,
                               surface: theme.colorScheme.surfaceContainerLow,
@@ -219,7 +219,7 @@ class _HistorySubgroupsState extends State<HistorySubgroups> {
                               );
                               if (last) {
                                 row = KeyedSubtree(
-                                  key: _motions[group.date]!.bottomKey,
+                                  key: _motions[group.day]!.bottomKey,
                                   child: row,
                                 );
                               }

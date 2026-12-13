@@ -102,11 +102,10 @@ class SupabaseCompanyBackend extends CompanyBackend {
     this.client,
     this._session,
     this._userId,
-    this._officeId, {
-    Employee? accountEmployee,
-  }) : _generation = _session.generation,
-       ownerSignupPage = null,
-       _accountEmployee = accountEmployee;
+    this._officeId, [
+    this._accountEmployee,
+  ]) : _generation = _session.generation,
+       ownerSignupPage = null;
   final SupabaseClient client;
   final _OfficeSession _session;
   final String? _userId;
@@ -205,7 +204,7 @@ class SupabaseCompanyBackend extends CompanyBackend {
         _session,
         employee.authUserId,
         null,
-        accountEmployee: employee,
+        employee,
       );
   @override
   CompanyBackend forOffice(Employee employee) {

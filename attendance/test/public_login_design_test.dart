@@ -74,19 +74,6 @@ void main() {
     );
   }
 
-  testWidgets('the keyboard pauses the animated sign-in background', (
-    tester,
-  ) async {
-    await _mount(tester, _Backend(), reduced: false);
-    const key = ValueKey('sign-in-afterglow');
-    String asset() =>
-        (tester.widget<Image>(find.byKey(key)).image as AssetImage).assetName;
-    expect(asset(), 'assets/rive/afterglow-motion.webp');
-    tester.view.viewInsets = const FakeViewPadding(bottom: 250);
-    await tester.pump();
-    expect(asset(), 'assets/rive/afterglow-still.webp');
-  });
-
   testWidgets(
     'password visibility, next focus and existing validation stay intact',
     (tester) async {
