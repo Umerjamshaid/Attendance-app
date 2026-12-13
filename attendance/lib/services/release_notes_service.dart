@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -18,6 +19,35 @@ class ReleaseNotesService {
   final http.Client? _client;
   final DateTime Function() _now;
   final _pending = <String, Future<String?>>{};
+
+  Future<String?> bundledHighlights(String version) async {
+    final String changelog;
+    try {
+      changelog = await rootBundle.loadString('CHANGELOG.md');
+    } catch (_) {
+      return null;
+    }
+    final release = RegExp(
+      '^## ${RegExp.escape(version)}'
+      r'(?: - [0-9-]+)?[ \t]*\r?$',
+      multiLine: true,
+    ).firstMatch(changelog);
+    if (release == null) return null;
+
+    final rest = changelog.substring(release.end);
+    final nextRelease = RegExp(r'^## ', multiLine: true).firstMatch(rest);
+    final section = rest.substring(0, nextRelease?.start);
+    final heading = RegExp(
+      r'^### Highlights[ \t]*\r?$',
+      multiLine: true,
+    ).firstMatch(section);
+    if (heading == null) return null;
+
+    final content = section.substring(heading.end);
+    final nextHeading = RegExp(r'^### ', multiLine: true).firstMatch(content);
+    final highlights = content.substring(0, nextHeading?.start).trim();
+    return highlights.isEmpty ? null : highlights;
+  }
 
   Future<String?> notesFor(PackageInfo info, {bool allowNetwork = true}) {
     final key = 'release_notes:${info.version}+${info.buildNumber}';

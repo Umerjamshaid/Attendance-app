@@ -13,6 +13,7 @@ import 'package:attendance/widgets/office/office_selector_header.dart';
 import 'package:attendance/widgets/office/office_switcher_sheet.dart';
 import 'package:attendance/widgets/office/office_scope.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -33,14 +34,21 @@ void main() {
     "What's new shows only once per version, not on install or downgrade",
     (tester) async {
       SharedPreferences.setMockInitialValues({});
+      await tester.runAsync(() => rootBundle.loadString('CHANGELOG.md'));
       final installed = DateTime(2026, 11, 1);
-      Future<void> launch(String version, String build) async {
+      Future<void> launch(
+        String version,
+        String build, {
+        bool updated = true,
+      }) async {
         await tester.pumpWidget(const SizedBox.shrink());
         _mockPackage(
           build,
           version: version,
           installTime: installed,
-          updateTime: installed,
+          updateTime: updated
+              ? installed.add(const Duration(days: 1))
+              : installed,
         );
         runAttendanceApp(backend: ControlledOfficeBackend());
         await _pumpLaunch(tester);
@@ -52,29 +60,37 @@ void main() {
         matching: find.text(text, findRichText: true),
       );
 
-      await launch('1.1.0', '4027');
+      await launch('1.1.1', '6038', updated: false);
       expect(find.byType(BottomSheet), findsNothing);
-      expect(prefs.getString('last_seen_release'), '1.1.0');
-      await prefs.setString('last_seen_release', '1.1.0+4027');
+      expect(prefs.getString('last_seen_release'), '1.1.1');
+      await prefs.setString('last_seen_release', '1.1.1+6038');
 
-      await launch('1.1.1', '4028');
+      await launch('1.1.2', '8039');
       expect(sheetText("What's new"), findsOneWidget);
-      expect(sheetText('Version 1.1.1 (Build 4028)'), findsOneWidget);
-      expect(find.byType(GptMarkdown), findsOneWidget);
-      expect(sheetText('Check-in feedback'), findsOneWidget);
-      expect(sheetText('Faster Office Switch'), findsOneWidget);
-      expect(sheetText('Interactive maker credits'), findsOneWidget);
-      expect(prefs.getString('last_seen_release'), '1.1.0+4027');
-      final done = sheetText('Got it');
-      await tester.tap(done.hitTestable());
-      await _pumpLaunch(tester);
-      expect(find.byType(BottomSheet), findsNothing);
-      expect(prefs.getString('last_seen_release'), '1.1.1');
+      expect(sheetText('Version 1.1.2 (Build 8039)'), findsOneWidget);
+      for (
+        var attempt = 0;
+        attempt < 40 && find.byType(GptMarkdown).evaluate().isEmpty;
+        attempt++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+        );
+        await tester.pump();
+      }
+      final notes = tester.widget<GptMarkdown>(find.byType(GptMarkdown));
+      expect(notes.data, contains('History calendar'));
+      expect(notes.data, isNot(contains('### Details')));
+      expect(prefs.getString('last_seen_release'), '1.1.2');
 
-      await launch('1.1.0', '4027');
+      // Restart without dismissing the sheet.
+      await launch('1.1.2', '8039');
       expect(find.byType(BottomSheet), findsNothing);
-      expect(prefs.getString('last_seen_release'), '1.1.1');
-      await launch('1.1.1', '4029');
+
+      await launch('1.1.1', '6038');
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(prefs.getString('last_seen_release'), '1.1.2');
+      await launch('1.1.2', '8040');
       expect(find.byType(BottomSheet), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());

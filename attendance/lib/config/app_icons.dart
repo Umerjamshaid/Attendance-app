@@ -10,6 +10,7 @@ abstract final class AppIcons {
   static const bulb = TablerIcons.bulb;
   static const brandGithub = TablerIcons.brandGithub;
   static const brightnessHalf = TablerIcons.brightnessHalf;
+  static const calendar = TablerIcons.calendar;
   static const camera = TablerIcons.camera;
   static const cameraPlus = TablerIcons.cameraPlus;
   static const check = TablerIcons.check;

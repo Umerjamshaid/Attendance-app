@@ -517,16 +517,30 @@ session routing are unchanged in this checkpoint.
   [Material type roles](https://developer.android.com/codelabs/m3-design-theming),
   and [Flutter large-font support](https://docs.flutter.dev/ui/accessibility/ui-design-and-styling).
 
+## History Calendar
+
+- The calendar action opens a month sheet beside Check-in Replay. A dot means
+  that date has a stored record, not that attendance was expected. Selecting it
+  filters the pinned groups; the removable date chip restores all records.
+- The calendar uses the office's date and full date keys. The selected tag
+  draws on Portal Labs Tag Selection, using a native Flutter chip for focus,
+  semantics and tap feedback. Month paging uses direction-aware controls;
+  the sheet and divider respect reduced motion.
+- The existing overview, Replay, office-scoped fetch and floating dock inset
+  stay in place. Schedules, streaks, rates and absence rules are unchanged.
+
 ## Afterglow Sign-in
 
-- Sign-in uses a dark form over the full `assets/rive/afterglow.riv` scene
-  (Afterglow / Playback) on Android and iOS using Rive 0.14.11. No scrim or
-  vertical crop. This does not change the user's theme after sign-in.
-  The native splash and launch gate are unchanged.
-- The local WebP backdrop protects against unavailable or blank GPU Canvas
-  renders; its frames use the exact embedded Afterglow shader, the fabric look
-  (2), and one sweep of the phase uniform. Reduced motion, an obscured sign-in
-  route and the keyboard use the still. The art cannot intercept input.
+- Sign-in stays dark and full-bleed without changing the user's theme after
+  sign-in. The native splash and launch gate are unchanged.
+- Afterglow is authored in `assets/rive/afterglow.riv`. The pinned stable Rive
+  runtime couldn't draw its GPU Canvas effect, and the old 360 px WebP played
+  once. Android and iOS now play an offline 960 x 2080, 60 fps silent loop
+  rendered from the embedded shader. It pauses when the route is covered or
+  the app leaves the foreground, without interrupting the form.
+- The matching still appears until playback begins, on player failure,
+  on other platforms, and with reduced motion. To re-export the artwork,
+  run `python tool/render_afterglow.py` with wgpu, imageio-ffmpeg and Pillow.
 - The old arc shader remains on Check-in and Profile. No custom sign-in
   shader is registered in Flutter.
 

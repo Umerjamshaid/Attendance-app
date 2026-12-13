@@ -20,6 +20,11 @@ class AttendanceHistoryProvider extends ChangeNotifier {
   String? _loadingUserId;
   bool get usesCheckInLog => _service.backend != null;
   DateTime get _now => _service.backend?.companyNow ?? DateTime.now();
+  DateTime get today => _calendarDay(_now);
+
+  // Keep office-local date components without applying the phone time zone.
+  static DateTime _calendarDay(DateTime date) =>
+      DateTime.utc(date.year, date.month, date.day);
 
   AttendanceHistoryProvider({AttendanceService? service})
     : _service = service ?? AttendanceService();
@@ -125,17 +130,22 @@ class AttendanceHistoryProvider extends ChangeNotifier {
   // ── Records grouped by date, ready for the UI to display
   //    Returns: [ AttendanceGroup(date: 'Wed, Apr 22', records: [...]), ... ]
   List<AttendanceGroup> get groups {
-    final Map<String, List<AttendanceRecord>> grouped = {};
+    final grouped = <DateTime, List<AttendanceRecord>>{};
     for (final record in _records) {
-      final dateKey = _formatDateKey(record.timestamp);
-      grouped.putIfAbsent(dateKey, () => []).add(record);
+      (grouped[_calendarDay(record.timestamp)] ??= []).add(record);
     }
-    return grouped.entries
-        .map((e) => AttendanceGroup(date: e.key, records: e.value))
-        .toList();
+    final year = today.year;
+    return [
+      for (final entry in grouped.entries)
+        AttendanceGroup(
+          day: entry.key,
+          date: _formatDateKey(entry.key, year),
+          records: entry.value,
+        ),
+    ];
   }
 
-  String _formatDateKey(DateTime date) {
+  String _formatDateKey(DateTime date, int currentYear) {
     const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     const months = [
       'Jan',
@@ -151,7 +161,9 @@ class AttendanceHistoryProvider extends ChangeNotifier {
       'Nov',
       'Dec',
     ];
-    return '${days[date.weekday - 1]}, ${months[date.month - 1]} ${date.day}';
+    final label =
+        '${days[date.weekday - 1]}, ${months[date.month - 1]} ${date.day}';
+    return date.year == currentYear ? label : '$label, ${date.year}';
   }
 
   // Add this inside AttendanceHistoryProvider

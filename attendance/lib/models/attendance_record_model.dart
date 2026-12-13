@@ -66,7 +66,12 @@ class EmployeeAttendance {
 }
 
 class AttendanceGroup {
+  final DateTime day;
   final String date;
   final List<AttendanceRecord> records;
-  AttendanceGroup({required this.date, required this.records});
+  AttendanceGroup({
+    required this.day,
+    required this.date,
+    required List<AttendanceRecord> records,
+  }) : records = List.unmodifiable(records);
 }

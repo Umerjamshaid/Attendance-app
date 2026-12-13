@@ -105,15 +105,26 @@ const _releaseHighlights = {
   '1.1.1': _patchHighlights,
 };
 
-Future<String?> _loadNotes(BuildContext context, PackageInfo info) =>
-    (context.read<ReleaseNotesService?>() ?? ReleaseNotesService.shared)
-        .notesFor(
-          info,
-          allowNetwork: context.read<NetworkStatus?>()?.offline != true,
-        );
+Future<String?> _loadNotes(
+  BuildContext context,
+  PackageInfo info, {
+  bool preferHighlights = false,
+}) async {
+  final notes =
+      context.read<ReleaseNotesService?>() ?? ReleaseNotesService.shared;
+  final online = context.read<NetworkStatus?>()?.offline != true;
+  if (preferHighlights) {
+    return _releaseHighlights[info.version] ??
+        await notes.bundledHighlights(info.version) ??
+        await notes.notesFor(info, allowNetwork: online);
+  }
+  return await notes.notesFor(info, allowNetwork: online) ??
+      _releaseNotes[info.version] ??
+      await notes.bundledHighlights(info.version);
+}
 
 Future<void> showWhatsNewSheet(BuildContext context, PackageInfo info) {
-  final notes = _loadNotes(context, info);
+  final notes = _loadNotes(context, info, preferHighlights: true);
   return showSettingsSheet<void>(
     context,
     (context) => SettingsSheetBody(
