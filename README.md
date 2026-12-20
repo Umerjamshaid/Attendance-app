@@ -28,6 +28,17 @@
 
 ---
 
+## Latest Android tester release
+
+[P Attendance 1.1.2 (build 8039)](https://github.com/Umerjamshaid/Attendance-app/releases/tag/android-1.1.2-8039) is available as a GitHub prerelease.
+
+- Universal APK for ARM64 and x86_64 devices.
+- SHA-256: `CAF26DAE58238ABD6EC42E73B13385E6743E6585BAFB3CCA5F09B0C132EAE2A5`.
+- Signed with the existing Android debug/test certificate; this is not a Play Store production build.
+- Physical-device acceptance testing is still pending.
+
+---
+
 ## What is this, really?
 
 P Attendance is a Flutter app where employees check in with a photo and verified location, and administrators manage attendance inside their own offices.
@@ -62,6 +73,7 @@ employees. Select an image to view it at full size.
 - **Mock-location detection.** Spoofed GPS gets flagged instead of silently accepted.
 - **Separate offices, one account.** Switch between authorized offices, each with its own employees, settings, records, and permissions.
 - **Attendance at a glance.** Today's status, monthly progress, streaks, and a chronological history.
+- **History calendar and office tools.** Filter recorded history by date, and use optional check-in areas, recurring workdays, daily updates, and exports where enabled by your office.
 - **Practical administration.** Filter the roster, view profile photos, set attendance windows, and inspect check-in logs and evidence.
 - **Office-specific access.** Invite employees and manage roles through server-authorized operations.
 - **Personal profiles.** Photos, cover images, and tags. Avatars and banners up to 5 MB; animated GIF banners up to 10 MB.
