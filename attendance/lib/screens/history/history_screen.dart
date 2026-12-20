@@ -9,6 +9,7 @@ import 'package:attendance/providers/attendance_history_provider.dart';
 import 'package:attendance/providers/auth_provider.dart';
 import 'package:attendance/widgets/user-profile/profile_section_card.dart';
 import 'package:attendance/widgets/demo_mode_notice.dart';
+import 'package:attendance/widgets/history/attendance_rhythm.dart';
 import 'package:attendance/widgets/history/check_in_replay.dart';
 import 'package:attendance/widgets/history/history_calendar.dart';
 import 'package:attendance/widgets/history/history_subgroups.dart';
@@ -180,6 +181,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 ),
               ),
             ),
+            if (historyReady && historyProvider.records.isNotEmpty)
+              SliverToBoxAdapter(
+                child: AttendanceRhythm(
+                  records: historyProvider.records,
+                  asOf: historyProvider.today,
+                ),
+              ),
             if (selectedDay != null)
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(

@@ -48,9 +48,7 @@ void main() {
         final material = tester.widget<Container>(header);
         expect(
           material.color,
-          Theme.of(
-            tester.element(find.text(first)),
-          ).colorScheme.surfaceContainerLow,
+          Theme.of(tester.element(header)).colorScheme.surfaceContainerLow,
         );
         await expectLater(
           find.byType(HistoryScreen),
@@ -152,7 +150,7 @@ void main() {
           .first
           .date;
       expect(after, isNot(before));
-      expect(find.text(before), findsNothing);
+      expect(find.byKey(ValueKey('history-group:$before')), findsNothing);
       expect(find.text(after), findsOneWidget);
       expect(fixture.history.records.length, 48);
       expect(tester.takeException(), isNull);
@@ -223,9 +221,8 @@ Future<_Fixture> _pump(
         builder: (context, child) => Directionality(
           textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
           child: MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(disableAnimations: reducedMotion),
+            data: MediaQuery.of(context)
+                .copyWith(disableAnimations: reducedMotion),
             child: child!,
           ),
         ),
