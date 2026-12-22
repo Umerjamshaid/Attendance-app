@@ -232,6 +232,24 @@ class _Heatmap extends StatelessWidget {
             previousMonth = month;
           }
         }
+        // A month can begin just one week after the previous visible month,
+        // which makes two three-letter labels collide on narrow screens. Keep
+        // the more recent label when there is not enough room for both.
+        final visibleMonths = <({int column, String label})>[];
+        for (final month in months.reversed) {
+          final painter = TextPainter(
+            text: TextSpan(text: month.label, style: textStyle),
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+          )..layout();
+          final fits =
+              visibleMonths.isEmpty ||
+              month.column * stride + painter.width + 4 <=
+                  visibleMonths.last.column * stride;
+          painter.dispose();
+          if (fits) visibleMonths.add(month);
+        }
+        final monthLabels = visibleMonths.reversed.toList();
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -245,7 +263,7 @@ class _Heatmap extends StatelessWidget {
                   child: Stack(
                     clipBehavior: Clip.none,
                     children: [
-                      for (final month in months)
+                      for (final month in monthLabels)
                         Positioned(
                           left: month.column * stride,
                           child: Text(month.label, style: textStyle),

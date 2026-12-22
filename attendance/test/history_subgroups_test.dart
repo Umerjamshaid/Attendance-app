@@ -8,6 +8,8 @@ import 'package:attendance/screens/history/history_screen.dart';
 import 'package:attendance/services/attendance_service.dart';
 import 'package:attendance/services/preview_company_backend.dart';
 import 'package:attendance/widgets/history/history_subgroups.dart';
+import 'package:attendance/widgets/history/attendance_card.dart';
+import 'package:attendance/widgets/history/history_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -37,11 +39,12 @@ void main() {
           'This month',
           'Current streak',
           'Overall rate',
-          'Days present',
-          'Days absent',
+          'Your attendance',
         ]) {
           expect(find.text(label), findsOneWidget);
         }
+        expect(find.byType(HistoryHeader), findsOneWidget);
+        expect(find.byType(CompactAttendanceCard), findsWidgets);
         final first = scroll.groups[0].date;
         final second = scroll.groups[1].date;
         final header = _header(first);
@@ -82,7 +85,10 @@ void main() {
         expect(opacity, inExclusiveRange(0, 1));
         final clip = tester.widget<ClipRRect>(
           find
-              .ancestor(of: find.text(first), matching: find.byType(ClipRRect))
+              .ancestor(
+                of: find.byKey(ValueKey('date-header:$first')),
+                matching: find.byType(ClipRRect),
+              )
               .first,
         );
         expect(
@@ -109,7 +115,7 @@ void main() {
         );
         final first = scroll.groups[0].date;
         await tester.scrollUntilVisible(
-          find.text(first),
+          find.byKey(ValueKey('date-header:$first')),
           150,
           scrollable: find.byType(Scrollable).first,
         );
@@ -151,7 +157,7 @@ void main() {
           .date;
       expect(after, isNot(before));
       expect(find.byKey(ValueKey('history-group:$before')), findsNothing);
-      expect(find.text(after), findsOneWidget);
+      expect(find.byKey(ValueKey('date-header:$after')), findsOneWidget);
       expect(fixture.history.records.length, 48);
       expect(tester.takeException(), isNull);
     },
@@ -189,10 +195,17 @@ void main() {
   );
 }
 
-Finder _header(String date) =>
-    find.ancestor(of: find.text(date), matching: find.byType(Container)).first;
+Finder _header(String date) => find
+    .descendant(
+      of: find.byKey(ValueKey('date-header:$date')),
+      matching: find.byType(Container),
+    )
+    .first;
 Finder _opacity(String date) => find
-    .ancestor(of: find.text(date), matching: find.byType(SliverOpacity))
+    .ancestor(
+      of: find.byKey(ValueKey('date-header:$date')),
+      matching: find.byType(SliverOpacity),
+    )
     .first;
 
 Future<_Fixture> _pump(
