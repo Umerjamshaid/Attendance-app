@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
-import { Camera, History, Building2 } from "lucide-react";
+import { useGSAP } from "@gsap/react";
+import { BuildingsIcon, CameraIcon, ClockCounterClockwiseIcon } from "@phosphor-icons/react";
 import { Phone, screens } from "./phone";
 
-const modes = [["Check-in", Camera], ["History", History], ["Admin", Building2]];
+const modes = [["Check-in", CameraIcon], ["History", ClockCounterClockwiseIcon], ["Admin", BuildingsIcon]];
+gsap.registerPlugin(useGSAP);
 
 // Pointer-origin ripple adapted from Magic UI's Ripple Button (MIT).
 function ModeButton({ index, active, select }) {
@@ -24,7 +26,7 @@ function ModeButton({ index, active, select }) {
           y: event.detail ? event.clientY - bounds.top : bounds.height / 2, key: event.timeStamp });
       select(index);
     }}>
-    <Icon size={16} aria-hidden="true"/>{label}
+    <Icon size={17} weight="regular" aria-hidden="true" />{label}
     {wave && <i aria-hidden="true" key={wave.key} style={{ left: wave.x, top: wave.y }}/>}
   </button>;
 }
@@ -32,18 +34,19 @@ function ModeButton({ index, active, select }) {
 export function ScreenDeck() {
   const [active, select] = useState(0);
   const root = useRef(null);
-  const previous = useRef(0);
-  useLayoutEffect(() => {
-    if (previous.current === active) return;
-    previous.current = active;
+  useGSAP(() => {
     const media = gsap.matchMedia();
     media.add("(prefers-reduced-motion: no-preference)", () => {
-      gsap.from(root.current.querySelector(".deck-face"), {
-        y: 16, scale: .97, duration: .38, ease: "power3.out", clearProps: "transform"
+      gsap.from(".deck-face", {
+        y: 16,
+        scale: 0.97,
+        duration: 0.42,
+        ease: "power3.out",
+        clearProps: "transform",
       });
     });
     return () => media.revert();
-  }, [active]);
+  }, { scope: root, dependencies: [active], revertOnUpdate: true });
   return <div className="deck" ref={root}>
     <div className="deck-modes" role="group" aria-label="Preview an app screen">
       {modes.map(([label], index) => <ModeButton key={label} index={index} active={active === index} select={select}/>)}

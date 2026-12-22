@@ -1,18 +1,25 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ArrowUpRight, Building2, Camera, History, Play, RotateCcw } from "lucide-react";
+import {
+  ArrowCounterClockwiseIcon,
+  ArrowUpRightIcon,
+  BuildingsIcon,
+  CameraIcon,
+  ClockCounterClockwiseIcon,
+  PlayIcon,
+} from "@phosphor-icons/react";
 import { Phone, screens } from "./phone";
 import { SampleReceipt } from "./sample-receipt";
 
-const icons = [Camera, History, Building2];
+const icons = [CameraIcon, ClockCounterClockwiseIcon, BuildingsIcon];
 
 export function Tour() {
   const [active, setActive] = useState(0);
   const [play, setPlay] = useState(0);
   const stage = useRef(null);
   const screen = screens[active];
-  const DemoIcon = play ? RotateCcw : Play;
+  const DemoIcon = play ? ArrowCounterClockwiseIcon : PlayIcon;
 
   function runSample() {
     setPlay((run) => run + 1);
@@ -36,9 +43,9 @@ export function Tour() {
                 setActive(index);
               }}
             >
-              <Icon aria-hidden="true" size={21} />
+              <Icon aria-hidden="true" size={22} weight="regular" />
               <span>{item.label}</span>
-              <ArrowUpRight className="tour-arrow" aria-hidden="true" size={18} />
+              <ArrowUpRightIcon className="tour-arrow" aria-hidden="true" size={18} />
             </button>
           );
         })}

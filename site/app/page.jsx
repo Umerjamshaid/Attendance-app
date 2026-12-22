@@ -1,17 +1,18 @@
 import { Fragment } from "react";
 import {
-  ArrowDown,
-  ArrowUpRight,
-  Camera,
-  GitFork,
-  MailPlus,
-  Plus,
-  ShieldCheck,
-  Smartphone,
-} from "lucide-react";
+  AndroidLogoIcon,
+  ArrowDownIcon,
+  ArrowUpRightIcon,
+  CameraIcon,
+  EnvelopeSimpleIcon,
+  GithubLogoIcon,
+  PlusIcon,
+  ShieldCheckIcon,
+} from "@phosphor-icons/react/ssr";
 import { Motion } from "./motion";
 import { ScreenDeck } from "./screen-deck";
 import { Tour } from "./tour";
+import { AttendanceRhythm } from "./attendance-rhythm";
 
 const repo = "https://github.com/Umerjamshaid/Attendance-app";
 const base = process.env.NEXT_PUBLIC_BASE_PATH || "";
@@ -33,17 +34,17 @@ const steps = [
   {
     title: "Join your office",
     text: "Your office admin invites you. Sign in, then choose the office you’re checking in to.",
-    icon: MailPlus,
+    icon: EnvelopeSimpleIcon,
   },
   {
     title: "Record a check-in",
     text: "Take a photo in the app. The time and location are recorded with your submission.",
-    icon: Camera,
+    icon: CameraIcon,
   },
   {
     title: "Review the record",
     text: "See your own history. Office admins can review their team’s check-ins and the associated evidence.",
-    icon: ShieldCheck,
+    icon: ShieldCheckIcon,
   },
 ];
 
@@ -90,15 +91,17 @@ function SectionTitle({ children }) {
 
 export default function Home() {
   return (
-    <>
+    <Motion>
+      <>
       <a className="skip-link" href="#main">Skip to content</a>
       <div className="hero" id="top">
         <header className="wrap topbar">
           <Wordmark />
           <nav aria-label="Main navigation">
             <a className="nav-section" href="#features">Features</a>
+            <a className="nav-section" href="#rhythm">Rhythm</a>
             <a className="nav-section" href="#workflow">How it works</a>
-            <a className="nav-download" href="#get">Get the app <ArrowDown size={16} aria-hidden="true" /></a>
+            <a className="nav-download" href="#get">Get the app <ArrowDownIcon size={16} aria-hidden="true" /></a>
           </nav>
         </header>
         <div className="wrap hero-copy">
@@ -108,10 +111,10 @@ export default function Home() {
           <p data-hero-copy>One photo marks the start of your workday. Your office, time and check-in stay together.</p>
           <div className="actions hero-actions" data-hero-actions>
             <a className="button button-lime" href="#get">
-              <Smartphone size={18} aria-hidden="true" /> Try on Android
+              <AndroidLogoIcon size={18} weight="fill" aria-hidden="true" /> Try on Android
             </a>
             <a className="button button-outline" href={repo}>
-              <GitFork size={18} aria-hidden="true" /> View on GitHub
+              <GithubLogoIcon size={18} weight="fill" aria-hidden="true" /> View on GitHub
             </a>
           </div>
         </div>
@@ -127,6 +130,29 @@ export default function Home() {
             <Tour />
           </div>
         </section>
+        <section id="rhythm" className="rhythm-band" aria-labelledby="rhythm-title">
+          <div className="wrap rhythm-layout">
+            <div className="rhythm-copy">
+              <p className="eyebrow">Attendance rhythm</p>
+              <h2 id="rhythm-title" data-reveal>
+                {"A clearer view of the workweek.".split(" ").map((word, index) => (
+                  <Fragment key={index}>
+                    {index > 0 ? " " : ""}
+                    <span aria-hidden="true">{word}</span>
+                  </Fragment>
+                ))}
+              </h2>
+              <p>Scan a team’s check-in pattern over time, then open the records that need a closer look.</p>
+              <div className="rhythm-legend" aria-label="Attendance activity intensity: less to more">
+                <span>Less</span>
+                {[0, 1, 2, 3, 4].map((level) => <span key={level} className={`rhythm-swatch level-${level}`} />)}
+                <span>More</span>
+              </div>
+              <p className="rhythm-note">Illustrative sample. No employee data is shown here.</p>
+            </div>
+            <AttendanceRhythm />
+          </div>
+        </section>
         <section id="workflow" className="workflow-band">
           <div className="wrap">
             <div className="section-intro">
@@ -135,7 +161,7 @@ export default function Home() {
             <ol className="steps">
               {steps.map(({ title, text, icon: Icon }, index) => (
                 <li key={title}>
-                  <div className="step-mark"><Icon aria-hidden="true" size={26} /><span aria-hidden="true">0{index + 1}</span></div>
+                  <div className="step-mark"><Icon aria-hidden="true" size={26} weight="regular" /><span aria-hidden="true">0{index + 1}</span></div>
                   <h3>{title}</h3>
                   <p>{text}</p>
                 </li>
@@ -149,7 +175,7 @@ export default function Home() {
             <div>
               {questions.map(({ question, answer }) => (
                 <details key={question}>
-                  <summary>{question}<Plus size={21} aria-hidden="true" /></summary>
+                  <summary>{question}<PlusIcon size={21} aria-hidden="true" /></summary>
                   <p>{answer}</p>
                 </details>
               ))}
@@ -163,10 +189,10 @@ export default function Home() {
             <p>Open the demo to look around, or ask your office admin for an invitation to check in for real.</p>
             <div className="actions">
               <a className="button button-forest" href={apk || `${repo}/releases`}>
-                <Smartphone size={18} aria-hidden="true" /> {apk ? "Download Android APK" : "Browse Android releases"}
+                <AndroidLogoIcon size={19} weight="fill" aria-hidden="true" /> {apk ? "Download Android APK" : "Browse Android releases"}
               </a>
               <a className="button button-paper" href={`${repo}#try-the-demo`}>
-                Build the demo <ArrowUpRight size={18} aria-hidden="true" />
+                Build the demo <ArrowUpRightIcon size={18} aria-hidden="true" />
               </a>
             </div>
           </div>
@@ -185,7 +211,7 @@ export default function Home() {
           </nav>
         </div>
       </footer>
-      <Motion />
-    </>
+      </>
+    </Motion>
   );
 }

@@ -37,6 +37,7 @@ section { scroll-margin-block-start: 24px; }
   white-space: nowrap;
 }
 .wrap { width: min(calc(100% - 72px), 1140px); margin-inline: auto; }
+.motion-root { display: contents; }
 .skip-link { position: fixed; z-index: 9; top: 8px; left: 8px; padding: 10px 16px; background: var(--paper); transform: translateY(-160%); }
 .skip-link:focus { transform: none; }
 
@@ -295,6 +296,65 @@ details p { padding-block-end: 18px; padding-inline-end: 24px; color: var(--mute
 .footer-inner { display: flex; justify-content: space-between; align-items: center; gap: 25px; padding-block: 35px; }
 .footer p { margin-block-start: 10px; color: #c6d6cc; font-size: .92rem; }
 
+.rhythm-band {
+  overflow: hidden;
+  padding-block: 76px;
+  color: #f5fbf6;
+  background: #142c26;
+}
+.rhythm-layout {
+  display: grid;
+  grid-template-columns: minmax(250px, .78fr) minmax(0, 1.22fr);
+  align-items: center;
+  gap: 44px;
+}
+.rhythm-copy { max-width: 460px; }
+.eyebrow {
+  margin-block-end: 15px;
+  color: #d9ed9f;
+  font-size: .78rem;
+  font-weight: 760;
+  text-transform: uppercase;
+}
+.rhythm-copy h2 { font-size: 3.1rem; line-height: 1.08; }
+.rhythm-copy > p:not(.eyebrow) { margin-block-start: 17px; color: #cfddd3; font-size: 1.08rem; max-width: 42ch; }
+.rhythm-legend { display: flex; align-items: center; gap: 6px; margin-block-start: 25px; color: #dae5dd; font-size: .82rem; }
+.rhythm-legend > span:first-child { margin-inline-end: 3px; }
+.rhythm-legend > span:last-child { margin-inline-start: 3px; }
+.rhythm-swatch, .rhythm-fallback span {
+  background: #354d43;
+  border: 1px solid #ffffff16;
+  border-radius: 3px;
+}
+.rhythm-swatch { width: 14px; height: 14px; }
+.rhythm-swatch.level-0, .rhythm-fallback .level-0 { background: #354d43; }
+.rhythm-swatch.level-1, .rhythm-fallback .level-1 { background: #496f5b; }
+.rhythm-swatch.level-2, .rhythm-fallback .level-2 { background: #70a883; }
+.rhythm-swatch.level-3, .rhythm-fallback .level-3 { background: #a8d4a2; }
+.rhythm-swatch.level-4, .rhythm-fallback .level-4 { background: #d9ed9f; }
+.rhythm-copy .rhythm-note { margin-block-start: 12px; color: #9fb4a8; font-size: .82rem; }
+.rhythm-visual {
+  position: relative;
+  min-width: 0;
+  height: clamp(250px, 31vw, 385px);
+  isolation: isolate;
+  touch-action: pan-y;
+}
+.rhythm-visual canvas { position: absolute; inset: 0; z-index: 1; display: block; width: 100%; height: 100%; }
+.rhythm-fallback {
+  position: absolute;
+  inset: 17px 0;
+  display: grid;
+  grid-template-columns: repeat(26, minmax(0, 1fr));
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  gap: 7px;
+  transform: perspective(720px) rotateX(49deg) rotateZ(-9deg) scale(.91);
+  transform-origin: center;
+  transition: opacity .28s ease, visibility .28s ease;
+}
+.rhythm-fallback span { min-width: 0; min-height: 0; box-shadow: inset 0 1px 0 #ffffff1a; }
+.rhythm-visual.rhythm-rendered .rhythm-fallback { opacity: 0; visibility: hidden; }
+
 @media (max-width: 900px) {
   h1 { font-size: 5rem; }
   h2 { font-size: 3.05rem; }
@@ -303,6 +363,9 @@ details p { padding-block-end: 18px; padding-inline-end: 24px; color: var(--mute
   .hero-shot-left { right: calc(50% + 80px); }
   .hero-shot-right { left: calc(50% + 80px); }
   .tour, .faq-layout { gap: 32px; }
+  .rhythm-layout { grid-template-columns: minmax(230px, .8fr) minmax(0, 1.2fr); gap: 20px; }
+  .rhythm-copy h2 { font-size: 2.65rem; }
+  .rhythm-fallback { gap: 5px; }
 }
 @media (max-width: 640px) {
   .wrap { width: calc(100% - 40px); }
@@ -320,14 +383,19 @@ details p { padding-block-end: 18px; padding-inline-end: 24px; color: var(--mute
   .hero-shot-center .phone { width: 230px; }
   .hero-shot-left, .hero-shot-right { display: none; }
   .feature-band, .workflow-band, .faq-band, .get-band { padding-block: 53px; }
+  .rhythm-band { padding-block: 55px; }
   .section-intro > p { font-size: 1.06rem; }
-  .tour, .faq-layout, .steps { grid-template-columns: minmax(0,1fr); }
+  .tour, .faq-layout, .steps, .rhythm-layout { grid-template-columns: minmax(0,1fr); }
   .tour { margin-top: 25px; gap: 16px; }
   .tour-caption { margin-block-start: 20px; min-height: 105px; }
   .tour-stage { padding-block: 22px 33px; }
   .steps { margin-block-start: 25px; gap: 22px; }
   .steps li { padding-block-start: 17px; }
   .steps p { max-width: 45ch; }
+  .rhythm-layout { gap: 22px; }
+  .rhythm-copy h2 { font-size: 2.44rem; }
+  .rhythm-visual { height: 245px; margin-inline: -5px; }
+  .rhythm-fallback { inset: 12px 0; gap: 4px; transform: perspective(560px) rotateX(48deg) rotateZ(-9deg) scale(.92); }
   .footer-inner { align-items: flex-start; flex-direction: column; }
   .footer nav { gap: 18px; }
 }
