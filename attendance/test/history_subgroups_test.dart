@@ -147,6 +147,8 @@ void main() {
           .groups
           .first
           .date;
+      final oldHeader = find.byKey(ValueKey('date-header:$before'));
+      expect(oldHeader, findsOneWidget);
       fixture.backend.start = DateTime(2026, 10, 17);
       await fixture.history.loadHistory('DEMO001', force: true);
       await tester.pumpAndSettle();
@@ -156,7 +158,7 @@ void main() {
           .first
           .date;
       expect(after, isNot(before));
-      expect(find.byKey(ValueKey('history-group:$before')), findsNothing);
+      expect(find.byKey(ValueKey('date-header:$before')), findsNothing);
       expect(find.byKey(ValueKey('date-header:$after')), findsOneWidget);
       expect(fixture.history.records.length, 48);
       expect(tester.takeException(), isNull);

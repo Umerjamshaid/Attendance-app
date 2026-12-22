@@ -40,11 +40,9 @@ class _AttendanceRhythmState extends State<AttendanceRhythm> {
   @override
   void didUpdateWidget(AttendanceRhythm oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.records, widget.records) ||
-        oldWidget.asOf != widget.asOf) {
-      _indexRecords();
-      if (oldWidget.asOf != widget.asOf) _selectedDay = _date(widget.asOf);
-    }
+    // The Provider mutates its record list in place for local check-in changes.
+    _indexRecords();
+    if (oldWidget.asOf != widget.asOf) _selectedDay = _date(widget.asOf);
   }
 
   static DateTime _date(DateTime date) =>
@@ -119,9 +117,12 @@ class _AttendanceRhythmState extends State<AttendanceRhythm> {
                   ),
                   Text(
                     '$presentDays present ${presentDays == 1 ? 'day' : 'days'}',
-                    style: ProfileUi.caption(context).copyWith(
-                      color: context.attendancePresent,
-                      fontWeight: FontWeight.w600,
+                    style: AppTypography.style(
+                      textStyle: ProfileUi.caption(context).copyWith(
+                        color: context.attendancePresent,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ],
@@ -264,8 +265,8 @@ class _Heatmap extends StatelessWidget {
                     clipBehavior: Clip.none,
                     children: [
                       for (final month in monthLabels)
-                        Positioned(
-                          left: month.column * stride,
+                        PositionedDirectional(
+                          start: month.column * stride,
                           child: Text(month.label, style: textStyle),
                         ),
                     ],

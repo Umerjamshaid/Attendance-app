@@ -93,4 +93,77 @@ void main() {
     expect(find.text('No record'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('reindexes records changed in place', (tester) async {
+    final asOf = DateTime(2026, 11, 17, 12);
+    final records = <AttendanceRecord>[
+      AttendanceRecord(
+        id: 'present-1',
+        userId: 'employee-1',
+        isPresent: true,
+        timestamp: DateTime(2026, 11, 16, 9),
+        device: 'Android',
+      ),
+    ];
+
+    Widget app() => MaterialApp(
+      theme: AppTheme.theme,
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: AttendanceRhythm(records: records, asOf: asOf),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(find.text('1 present day'), findsOneWidget);
+
+    records.add(
+      AttendanceRecord(
+        id: 'present-2',
+        userId: 'employee-1',
+        isPresent: true,
+        timestamp: DateTime(2026, 11, 15, 9),
+        device: 'Android',
+      ),
+    );
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+
+    expect(find.text('2 present days'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp(r'Sunday, November 15, 2026: Present')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('month headings follow the grid direction in RTL', (
+    tester,
+  ) async {
+    final asOf = DateTime(2026, 11, 17, 12);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.theme,
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: SingleChildScrollView(
+              child: AttendanceRhythm(records: const [], asOf: asOf),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Jun'), findsOneWidget);
+    expect(find.text('Nov'), findsOneWidget);
+    expect(
+      tester.getCenter(find.text('Nov')).dx,
+      lessThan(tester.getCenter(find.text('Jun')).dx),
+    );
+    expect(tester.takeException(), isNull);
+  });
 }
