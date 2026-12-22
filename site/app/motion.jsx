@@ -1,13 +1,17 @@
 "use client";
 
-import { useEffect } from "react";
+import { useRef } from "react";
 import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 
-export function Motion() {
-  useEffect(() => {
-    gsap.registerPlugin(ScrollTrigger);
+gsap.registerPlugin(useGSAP, ScrollTrigger);
+
+export function Motion({ children }) {
+  const root = useRef(null);
+
+  useGSAP(() => {
     const media = gsap.matchMedia();
     media.add("(prefers-reduced-motion: no-preference)", () => {
       const lenis = new Lenis({ autoRaf: false, anchors: false });
@@ -16,38 +20,51 @@ export function Motion() {
       gsap.ticker.add(tick);
 
       gsap.timeline({ defaults: { ease: "power3.out" } })
-        .from("[data-hero-title] span", { y: 14, duration: .6, stagger: .08 })
-        .from("[data-hero-copy], [data-hero-actions]", { y: 8, duration: .5, stagger: .08 }, .12)
-        .from(".hero-shot .phone", { y: 38, opacity: .65, duration: .8, stagger: .08 }, .15);
+        .from("[data-hero-title] span", { y: 18, opacity: 0, duration: 0.72, stagger: 0.08 })
+        .from("[data-hero-copy], [data-hero-actions]", { y: 12, opacity: 0, duration: 0.55, stagger: 0.09 }, 0.16)
+        .from(".hero-shot .phone", { y: 38, opacity: 0.5, duration: 0.85, stagger: 0.1 }, 0.2);
 
-      for (const heading of document.querySelectorAll("[data-reveal]")) {
+      root.current?.querySelectorAll("[data-reveal]").forEach((heading) => {
         gsap.from(heading.children, {
-          y: 15,
-          opacity: .72,
-          duration: .58,
-          stagger: .055,
+          y: 17,
+          opacity: 0,
+          duration: 0.62,
+          stagger: 0.055,
           ease: "power2.out",
           scrollTrigger: { trigger: heading, start: "top 88%", once: true },
         });
-      }
+      });
+
+      root.current?.querySelectorAll(".steps li").forEach((step, index) => {
+        gsap.from(step, {
+          y: 18,
+          opacity: 0,
+          duration: 0.58,
+          delay: index * 0.07,
+          ease: "power2.out",
+          scrollTrigger: { trigger: step, start: "top 91%", once: true },
+        });
+      });
 
       let active = true;
       document.fonts.ready.then(() => {
         if (active) ScrollTrigger.refresh();
       });
+
       return () => {
         active = false;
         gsap.ticker.remove(tick);
         lenis.destroy();
       };
     });
+
     media.add("(min-width: 641px) and (prefers-reduced-motion: no-preference)", () => {
       gsap.timeline({
         scrollTrigger: {
           trigger: ".hero",
           start: "top top",
           end: "bottom top",
-          scrub: .65,
+          scrub: 0.65,
         },
         defaults: { ease: "none" },
       })
@@ -55,7 +72,9 @@ export function Motion() {
         .to(".hero-shot-right", { x: 47, y: -20, rotation: 15 }, 0)
         .to(".hero-shot-center", { y: -32 }, 0);
     });
+
     return () => media.revert();
-  }, []);
-  return null;
+  }, { scope: root });
+
+  return <div className="motion-root" ref={root}>{children}</div>;
 }
