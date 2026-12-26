@@ -9,11 +9,14 @@ import 'package:attendance/providers/attendance_provider.dart';
 import 'package:attendance/providers/auth_provider.dart';
 import 'package:attendance/providers/profile_provider.dart';
 import 'package:attendance/providers/theme_provider.dart';
+import 'package:attendance/screens/admin/admin_actions_sheet.dart';
+import 'package:attendance/screens/admin/employee_management_screen.dart';
 import 'package:attendance/screens/app_shell.dart';
 import 'package:attendance/screens/history/history_screen.dart';
 import 'package:attendance/screens/home/attendance_screen.dart';
 import 'package:attendance/screens/profile/profile_screen.dart';
 import 'package:attendance/services/attendance_service.dart';
+import 'package:attendance/services/company_backend.dart';
 import 'package:attendance/services/employees_service.dart';
 import 'package:attendance/services/preview_company_backend.dart';
 import 'package:attendance/widgets/bottom_nav.dart';
@@ -96,7 +99,7 @@ void main() {
       await tester.tap(find.byTooltip('Admin'));
       await tester.pumpAndSettle();
 
-      expect(find.byTooltip('Manage employees'), findsOneWidget);
+      expect(find.byTooltip('Admin tools'), findsOneWidget);
       final badge = find.byKey(const ValueKey('activity-unread-dot'));
       expect(tester.widget<Badge>(badge).isLabelVisible, isTrue);
       await tester.tap(find.byTooltip('Check-in activity'));
@@ -112,11 +115,65 @@ void main() {
 
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Manage employees'), findsOneWidget);
+      expect(find.byTooltip('Admin tools'), findsOneWidget);
       expect(tester.widget<Badge>(badge).isLabelVisible, isFalse);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('Admin tools opens employees without unsupported reports', (
+    tester,
+  ) async {
+    await _mount(tester, admin: true);
+    await tester.tap(find.byTooltip('Admin'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Manage employees'), findsNothing);
+    await tester.tap(find.byTooltip('Admin tools'));
+    await tester.pumpAndSettle();
+    expect(find.text('Attendance reports'), findsNothing);
+    await tester.tap(find.text('Manage employees'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EmployeeManagementScreen), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Admin tools opens the office report when supported', (
+    tester,
+  ) async {
+    await _mount(tester, admin: true, reports: true);
+    await tester.tap(find.byTooltip('Admin'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Attendance reports'), findsNothing);
+    await tester.tap(find.byTooltip('Admin tools'));
+    await tester.pumpAndSettle();
+    expect(find.text('Manage employees'), findsOneWidget);
+    await tester.tap(find.text('Attendance reports'));
+    await tester.pumpAndSettle();
+    expect(find.text('Office attendance report'), findsOneWidget);
+    expect(find.text('Manage employees'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('reports-only tools omit employees and cancel without opening', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(theme: AppTheme.theme, home: const Scaffold()),
+    );
+    final context = tester.element(find.byType(Scaffold));
+    var opened = false;
+    final sheet = showAdminActionsSheet(context, onReports: () => opened = true);
+    await tester.pumpAndSettle();
+    expect(find.text('Attendance reports'), findsOneWidget);
+    expect(find.text('Manage employees'), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await sheet;
+    expect(opened, isFalse);
+  });
 
   testWidgets(
     'a live check-in shows a banner on Home and opens Admin activity',
@@ -310,6 +367,7 @@ Future<void> _swipe(WidgetTester tester, double dx) async {
 Future<_Fixture> _mount(
   WidgetTester tester, {
   bool admin = false,
+  bool reports = false,
   bool rtl = false,
   bool reducedMotion = false,
 }) async {
@@ -317,6 +375,7 @@ Future<_Fixture> _mount(
   tester.view.physicalSize = const Size(390, 844);
   addTearDown(tester.view.reset);
   final fixture = _Fixture(admin: admin);
+  fixture.backend.reports = reports;
   addTearDown(fixture.dispose);
   await fixture.auth.refreshSession();
   await fixture.history.loadHistory('DEMO001');
@@ -384,6 +443,14 @@ class _Fixture {
 
 class _Backend extends PreviewCompanyBackend {
   _Backend({required this.admin});
+  bool reports = false;
+  @override
+  CompanyBackend forOffice(Employee employee) =>
+      reports ? this : super.forOffice(employee);
+  @override
+  bool get supportsAttendanceReports => reports;
+  @override
+  Future<DateTime?> attendanceReportToday() async => DateTime(2026, 12, 1);
   bool admin;
   int restoreCalls = 0;
   Completer<void>? restoreGate;

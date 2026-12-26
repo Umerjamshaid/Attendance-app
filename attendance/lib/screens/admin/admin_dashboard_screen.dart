@@ -22,6 +22,7 @@ import 'set_attendance_window_sheet.dart';
 import 'attendance_report_sheet.dart';
 import '../../services/attendance_report_export.dart';
 import '../../providers/auth_provider.dart';
+import 'admin_actions_sheet.dart';
 import 'employee_management_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
@@ -233,6 +234,19 @@ class AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Widget _buildSliverAppBar() {
     final auth = context.watch<AuthProvider>();
+    final backend = auth.backend;
+    final VoidCallback? openReports =
+        reportSaveSupported &&
+            auth.currentUser?.isAdmin == true &&
+            backend != null &&
+            backend.supportsAttendanceReports
+        ? () => showAttendanceReport(context, backend)
+        : null;
+    final VoidCallback? openEmployees = auth.isPublicBuild
+        ? () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const EmployeeManagementScreen()),
+          )
+        : null;
     return SliverAppBar(
       pinned: true,
       automaticallyImplyLeading: false,
@@ -245,19 +259,6 @@ class AdminDashboardScreenState extends State<AdminDashboardScreen> {
         style: ProfileUi.body(context, weight: FontWeight.w600),
       ),
       actions: [
-        if (reportSaveSupported && auth.currentUser?.isAdmin == true && auth.backend?.supportsAttendanceReports == true)
-          IconButton(tooltip: 'Attendance reports', icon: const Icon(AppIcons.download),
-            onPressed: () => showAttendanceReport(context, auth.backend!)),
-        if (auth.isPublicBuild)
-          IconButton(
-            tooltip: 'Manage employees',
-            icon: const Icon(AppIcons.users),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => const EmployeeManagementScreen(),
-              ),
-            ),
-          ),
         if (auth.currentUser?.isAdmin == true && auth.backend != null)
           Selector<AdminActivityProvider?, bool>(
             selector: (_, activity) => activity?.hasUnread ?? false,
@@ -274,6 +275,16 @@ class AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ),
               color: context.colors.onSurface,
               onPressed: _openNotifications,
+            ),
+          ),
+        if (openReports != null || openEmployees != null)
+          IconButton.filledTonal(
+            tooltip: 'Admin tools',
+            icon: const Icon(AppIcons.adjustments),
+            onPressed: () => showAdminActionsSheet(
+              context,
+              onEmployees: openEmployees,
+              onReports: openReports,
             ),
           ),
         const SizedBox(width: 4),

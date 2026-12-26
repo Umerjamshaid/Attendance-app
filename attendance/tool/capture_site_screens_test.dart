@@ -146,7 +146,9 @@ void main() {
         await tester.pumpAndSettle();
       }
       if (file == 'employees') {
-        await tester.tap(find.byTooltip('Manage employees'));
+        await tester.tap(find.byTooltip('Admin tools'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Manage employees'));
         await tester.pumpAndSettle();
         expect(find.text('Removed'), findsOneWidget);
       } else if (file == 'settings') {
