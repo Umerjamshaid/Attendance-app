@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 1.1.3 - 2026-12-22
+
+### Highlights
+
+- **History refresh:** See present and absent totals at a glance, with compact
+  attendance rows grouped under pinned day headers. Today and yesterday are
+  called out clearly.
+- **Attendance rhythm:** Scan six months of recorded activity more easily on
+  narrow screens; month labels no longer crowd one another.
+
 ## 1.1.2 - 2026-12-13
 
 ### Highlights

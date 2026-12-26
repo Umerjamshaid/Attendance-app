@@ -8,6 +8,8 @@ import 'package:attendance/screens/history/history_screen.dart';
 import 'package:attendance/services/attendance_service.dart';
 import 'package:attendance/services/preview_company_backend.dart';
 import 'package:attendance/widgets/history/history_subgroups.dart';
+import 'package:attendance/widgets/history/attendance_card.dart';
+import 'package:attendance/widgets/history/history_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -37,20 +39,19 @@ void main() {
           'This month',
           'Current streak',
           'Overall rate',
-          'Days present',
-          'Days absent',
+          'Your attendance',
         ]) {
           expect(find.text(label), findsOneWidget);
         }
+        expect(find.byType(HistoryHeader), findsOneWidget);
+        expect(find.byType(CompactAttendanceCard), findsWidgets);
         final first = scroll.groups[0].date;
         final second = scroll.groups[1].date;
         final header = _header(first);
         final material = tester.widget<Container>(header);
         expect(
           material.color,
-          Theme.of(
-            tester.element(find.text(first)),
-          ).colorScheme.surfaceContainerLow,
+          Theme.of(tester.element(header)).colorScheme.surfaceContainerLow,
         );
         await expectLater(
           find.byType(HistoryScreen),
@@ -84,7 +85,10 @@ void main() {
         expect(opacity, inExclusiveRange(0, 1));
         final clip = tester.widget<ClipRRect>(
           find
-              .ancestor(of: find.text(first), matching: find.byType(ClipRRect))
+              .ancestor(
+                of: find.byKey(ValueKey('date-header:$first')),
+                matching: find.byType(ClipRRect),
+              )
               .first,
         );
         expect(
@@ -111,7 +115,7 @@ void main() {
         );
         final first = scroll.groups[0].date;
         await tester.scrollUntilVisible(
-          find.text(first),
+          find.byKey(ValueKey('date-header:$first')),
           150,
           scrollable: find.byType(Scrollable).first,
         );
@@ -143,6 +147,8 @@ void main() {
           .groups
           .first
           .date;
+      final oldHeader = find.byKey(ValueKey('date-header:$before'));
+      expect(oldHeader, findsOneWidget);
       fixture.backend.start = DateTime(2026, 10, 17);
       await fixture.history.loadHistory('DEMO001', force: true);
       await tester.pumpAndSettle();
@@ -152,8 +158,8 @@ void main() {
           .first
           .date;
       expect(after, isNot(before));
-      expect(find.text(before), findsNothing);
-      expect(find.text(after), findsOneWidget);
+      expect(find.byKey(ValueKey('date-header:$before')), findsNothing);
+      expect(find.byKey(ValueKey('date-header:$after')), findsOneWidget);
       expect(fixture.history.records.length, 48);
       expect(tester.takeException(), isNull);
     },
@@ -191,10 +197,17 @@ void main() {
   );
 }
 
-Finder _header(String date) =>
-    find.ancestor(of: find.text(date), matching: find.byType(Container)).first;
+Finder _header(String date) => find
+    .descendant(
+      of: find.byKey(ValueKey('date-header:$date')),
+      matching: find.byType(Container),
+    )
+    .first;
 Finder _opacity(String date) => find
-    .ancestor(of: find.text(date), matching: find.byType(SliverOpacity))
+    .ancestor(
+      of: find.byKey(ValueKey('date-header:$date')),
+      matching: find.byType(SliverOpacity),
+    )
     .first;
 
 Future<_Fixture> _pump(
@@ -223,9 +236,8 @@ Future<_Fixture> _pump(
         builder: (context, child) => Directionality(
           textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
           child: MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(disableAnimations: reducedMotion),
+            data: MediaQuery.of(context)
+                .copyWith(disableAnimations: reducedMotion),
             child: child!,
           ),
         ),
