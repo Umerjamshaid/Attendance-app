@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 1.1.6 - 2026-12-26
+
+### Highlights
+
+Admins can now open employee management and attendance reports from **Admin tools** beside the bell. The new timecard animation welcomes everyone after an update.
+
+### Details
+
+- The check-in bell keeps its unread dot and sync indicator. Only available tools appear in the menu.
+- What's New respects reduced motion and shows a still illustration when animations are disabled.
+
 ## 1.1.5 - 2026-12-26
 
 ### Highlights

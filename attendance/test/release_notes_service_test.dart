@@ -40,6 +40,10 @@ void main() {
     expect(current, contains('Admin alerts'));
     expect(current, isNot(contains('History refresh')));
     expect(current, isNot(contains('### Details')));
+    final release = await service.bundledHighlights('1.1.6');
+    expect(release, contains('Admin tools'));
+    expect(release, contains('timecard animation'));
+    expect(release, isNot(contains('### Details')));
     expect(await service.bundledHighlights('1.1.20'), isNull);
   });
 
