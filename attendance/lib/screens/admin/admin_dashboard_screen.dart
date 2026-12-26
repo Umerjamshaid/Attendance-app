@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:attendance/widgets/app_toast.dart';
+import 'package:attendance/widgets/toolbar_actions.dart';
 import 'package:attendance/config/ui_tokens.dart';
 import 'package:attendance/config/app_icons.dart';
 import 'package:attendance/config/app_theme.dart';
@@ -10,6 +11,7 @@ import 'package:attendance/providers/attendance_provider.dart';
 import 'package:attendance/screens/admin/admin_notification_screen.dart';
 import 'package:attendance/widgets/admin/admin_filter_bar.dart';
 import 'package:attendance/widgets/admin/admin_overview_card.dart';
+import 'package:attendance/widgets/admin/check_in_activity_panel.dart';
 import 'package:attendance/widgets/admin/employee_card.dart';
 import 'package:attendance/widgets/demo_mode_notice.dart';
 import 'package:attendance/widgets/user-profile/profile_menu_item.dart';
@@ -94,6 +96,8 @@ class AdminDashboardScreenState extends State<AdminDashboardScreen> {
       await Future.wait([
         context.read<AdminProvider>().loadDashboard(),
         context.read<AttendanceProvider>().loadWindowConfig(),
+        if (context.read<AdminActivityProvider?>() case final activity?)
+          activity.refresh(),
       ]);
     } catch (_) {
       if (mounted) {
@@ -152,6 +156,7 @@ class AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       absent: adminProvider.absentToday,
                       isLoading: isLoading && total == 0,
                     ),
+                    CheckInActivityPanel(onOpen: _openNotifications),
                     _buildWindowSection(),
                     AdminFilterBar(
                       checkInLog: adminProvider.usesCheckInLog,
@@ -245,38 +250,70 @@ class AdminDashboardScreenState extends State<AdminDashboardScreen> {
         style: ProfileUi.body(context, weight: FontWeight.w600),
       ),
       actions: [
-        if (reportSaveSupported && auth.currentUser?.isAdmin == true && auth.backend?.supportsAttendanceReports == true)
-          IconButton(tooltip: 'Attendance reports', icon: const Icon(AppIcons.download),
-            onPressed: () => showAttendanceReport(context, auth.backend!)),
-        if (auth.isPublicBuild)
-          IconButton(
-            tooltip: 'Manage employees',
-            icon: const Icon(AppIcons.users),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => const EmployeeManagementScreen(),
+        ToolbarActions(
+          children: [
+            if (reportSaveSupported &&
+                auth.currentUser?.isAdmin == true &&
+                auth.backend?.supportsAttendanceReports == true)
+              IconButton(
+                tooltip: 'Attendance reports',
+                icon: const Icon(AppIcons.download),
+                onPressed: () => showAttendanceReport(context, auth.backend!),
               ),
-            ),
-          ),
-        if (auth.currentUser?.isAdmin == true && auth.backend != null)
-          Selector<AdminActivityProvider?, bool>(
-            selector: (_, activity) => activity?.hasUnread ?? false,
-            builder: (context, hasUnread, _) => IconButton(
-              tooltip: 'Check-in activity',
-              icon: Semantics(
-                label: hasUnread ? 'Unread check-ins' : null,
-                child: Badge(
-                  key: const ValueKey('activity-unread-dot'),
-                  isLabelVisible: hasUnread,
-                  backgroundColor: context.colors.primary,
-                  child: const Icon(AppIcons.bell),
+            if (auth.isPublicBuild)
+              IconButton(
+                tooltip: 'Manage employees',
+                icon: const Icon(AppIcons.users),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const EmployeeManagementScreen(),
+                  ),
                 ),
               ),
-              color: context.colors.onSurface,
-              onPressed: _openNotifications,
-            ),
-          ),
-        const SizedBox(width: 4),
+            if (auth.currentUser?.isAdmin == true && auth.backend != null)
+              Selector<AdminActivityProvider?, ({bool unread, bool loading})>(
+                selector: (_, activity) => (
+                  unread: activity?.hasUnread ?? false,
+                  loading: activity?.loading ?? false,
+                ),
+                builder: (context, state, _) => IconButton(
+                  tooltip: 'Check-in activity',
+                  icon: Semantics(
+                    label: state.unread ? 'Unread check-ins' : null,
+                    child: Badge(
+                      key: const ValueKey('activity-unread-dot'),
+                      isLabelVisible: state.unread,
+                      backgroundColor: context.colors.primary,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        clipBehavior: Clip.none,
+                        children: [
+                          const Icon(AppIcons.bell),
+                          if (state.loading)
+                            Positioned.fill(
+                              left: -4,
+                              right: -4,
+                              top: -4,
+                              bottom: -4,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 1.5,
+                                value: MediaQuery.disableAnimationsOf(context)
+                                    ? 1
+                                    : null,
+                                semanticsLabel: 'Syncing check-ins',
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  color: context.colors.onSurface,
+                  onPressed: _openNotifications,
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(width: 8),
       ],
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(1),

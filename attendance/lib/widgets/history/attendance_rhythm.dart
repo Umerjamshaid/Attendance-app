@@ -16,10 +16,14 @@ class AttendanceRhythm extends StatefulWidget {
     super.key,
     required this.records,
     required this.asOf,
+    this.filterDay,
+    this.onFilter,
   });
 
   final List<AttendanceRecord> records;
   final DateTime asOf;
+  final DateTime? filterDay;
+  final ValueChanged<DateTime?>? onFilter;
 
   @override
   State<AttendanceRhythm> createState() => _AttendanceRhythmState();
@@ -33,7 +37,7 @@ class _AttendanceRhythmState extends State<AttendanceRhythm> {
   @override
   void initState() {
     super.initState();
-    _selectedDay = _date(widget.asOf);
+    _selectedDay = _date(widget.filterDay ?? widget.asOf);
     _indexRecords();
   }
 
@@ -42,11 +46,14 @@ class _AttendanceRhythmState extends State<AttendanceRhythm> {
     super.didUpdateWidget(oldWidget);
     // The Provider mutates its record list in place for local check-in changes.
     _indexRecords();
-    if (oldWidget.asOf != widget.asOf) _selectedDay = _date(widget.asOf);
+    if (oldWidget.filterDay != widget.filterDay ||
+        !DateUtils.isSameDay(oldWidget.asOf, widget.asOf)) {
+      _selectedDay = _date(widget.filterDay ?? widget.asOf);
+    }
   }
 
   static DateTime _date(DateTime date) =>
-      DateTime(date.year, date.month, date.day);
+      DateTime.utc(date.year, date.month, date.day);
 
   void _indexRecords() {
     _byDay = {};
@@ -56,15 +63,18 @@ class _AttendanceRhythmState extends State<AttendanceRhythm> {
   }
 
   DateTime get _startDay {
-    final monday = _date(widget.asOf)
-        .subtract(Duration(days: widget.asOf.weekday - DateTime.monday));
+    final monday = DateTime.utc(
+      widget.asOf.year,
+      widget.asOf.month,
+      widget.asOf.day - widget.asOf.weekday + DateTime.monday,
+    );
     return monday.subtract(const Duration(days: (_weeks - 1) * 7));
   }
 
   List<AttendanceRecord> _recordsFor(DateTime day) =>
       _byDay[_date(day)] ?? const [];
 
-  bool _isFuture(DateTime day) => day.isAfter(_date(widget.asOf));
+  bool _isFuture(DateTime day) => _date(day).isAfter(_date(widget.asOf));
 
   String _status(DateTime day) {
     if (_isFuture(day)) return 'Future date';
@@ -80,6 +90,12 @@ class _AttendanceRhythmState extends State<AttendanceRhythm> {
       HapticFeedback.selectionClick();
     }
     setState(() => _selectedDay = day);
+    // Match the provider's calendar key without converting office wall time.
+    if (_recordsFor(day).isNotEmpty) {
+      widget.onFilter?.call(widget.filterDay == day ? null : day);
+    } else if (widget.filterDay != null) {
+      widget.onFilter?.call(null);
+    }
   }
 
   @override
@@ -326,7 +342,7 @@ class _Heatmap extends StatelessWidget {
                       );
                       final status = statusFor(day);
                       final future = day.isAfter(asOf);
-                      final selected = day == selectedDay;
+                      final selected = DateUtils.isSameDay(day, selectedDay);
                       final count = recordsFor(day)
                           .where((record) => record.isPresent)
                           .length;

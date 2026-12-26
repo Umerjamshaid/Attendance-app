@@ -8,9 +8,12 @@ import 'package:attendance/providers/auth_provider.dart';
 import 'package:attendance/screens/admin/admin_notification_screen.dart';
 import 'package:attendance/services/company_backend.dart';
 import 'package:attendance/services/preview_company_backend.dart';
+import 'package:attendance/widgets/admin/check_in_activity_panel.dart';
+import 'package:attendance/widgets/home/check_in_progress.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
+import 'package:portal_labs/portal_labs.dart' as portal;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -230,6 +233,182 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(backend.requests, hasLength(3));
       expect(received, ['first']);
+    },
+  );
+
+  testWidgets(
+    'live retries a failure and delayed row without replaying old or own activity',
+    (tester) async {
+      final backend = _ActivityBackend();
+      final feed = AdminActivityProvider(backend, viewer: 'admin', office: 'a');
+      final arrivals = <String>[];
+      feed.arrivals.listen((row) => arrivals.add(row.id));
+      final old = _checkIn('old', 'Previous');
+      backend.requests.single.complete([old]);
+      await tester.pump();
+      backend.signals.add('new');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      backend.requests.last.completeError(const CompanyException('Offline'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 999));
+      expect(backend.requests, hasLength(2));
+      await tester.pump(const Duration(milliseconds: 1));
+      backend.requests.last.complete([old]);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      final rows = [_checkIn('new', 'Sam'), old];
+      backend.requests.last.complete(rows);
+      await tester.pump();
+      expect(arrivals, ['new']);
+
+      backend.signals.add(null);
+      backend.signals.add('new');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      backend.requests.last.complete([_checkIn('own', 'Me'), ...rows]);
+      await tester.pump();
+      expect(arrivals, ['new']);
+      feed.dispose();
+      await backend.signals.close();
+    },
+  );
+
+  testWidgets(
+    'retries stop on denied access, office disposal or retry exhaustion',
+    (tester) async {
+      for (final mode in ['denied', 'disposed', 'exhausted']) {
+        final backend = _ActivityBackend();
+        final feed = AdminActivityProvider(
+          backend,
+          viewer: 'admin',
+          office: mode,
+        );
+        backend.requests.single.complete([]);
+        await tester.pump();
+        backend.signals.add('unavailable');
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        if (mode == 'denied') {
+          backend.requests.last.completeError(
+            const CompanyAccessException('Revoked'),
+          );
+        } else {
+          backend.requests.last.complete([]);
+        }
+        await tester.pump();
+        if (mode == 'disposed') feed.dispose();
+        if (mode == 'exhausted') {
+          for (final seconds in [1, 2, 4, 8]) {
+            await tester.pump(Duration(seconds: seconds));
+            backend.requests.last.complete([]);
+            await tester.pump();
+          }
+        }
+        await tester.pump(const Duration(minutes: 1));
+        expect(backend.requests, hasLength(mode == 'exhausted' ? 6 : 2));
+        if (mode != 'disposed') feed.dispose();
+        await backend.signals.close();
+      }
+    },
+  );
+
+  testWidgets(
+    'dashboard previews bounded unread activity and opens the inbox',
+    (tester) async {
+      final backend = _ActivityBackend();
+      final feed = AdminActivityProvider(backend);
+      addTearDown(feed.dispose);
+      var opened = 0;
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: feed,
+          child: MaterialApp(
+            theme: AppTheme.theme,
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: CheckInActivityPanel(onOpen: () => opened++),
+              ),
+            ),
+          ),
+        ),
+      );
+      backend.requests.single.complete(
+        List.generate(15, (i) => _checkIn('$i', 'Person $i')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(portal.CollapsibleNotificationPanel), findsOneWidget);
+      await tester.tap(find.text('5 New Activities'));
+      await tester.pumpAndSettle();
+      expect(find.text('Person 5'), findsNothing);
+      await tester.tap(find.text('Person 0'));
+      await tester.pump();
+      expect(opened, 1);
+      expect(feed.hasUnread, isTrue);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      expect(find.text('15 unread check-ins'), findsOneWidget);
+      await feed.markAllRead();
+      await tester.pump();
+      expect(find.text('15 unread check-ins'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'check-in stages reflect actual work and respect reduced motion',
+    (tester) async {
+      for (final reduced in [false, true]) {
+        for (final stage in CheckInStage.values) {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: AppTheme.theme,
+              home: Scaffold(
+                body: MediaQuery(
+                  data: MediaQueryData(disableAnimations: reduced),
+                  child: Center(child: CheckInProgress(stage)),
+                ),
+              ),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 750));
+          expect(find.text(stage.label), findsOneWidget);
+          expect(
+            find.byType(portal.LabeledProgressIndicator),
+            reduced ? findsNothing : findsOneWidget,
+          );
+        }
+      }
+    },
+  );
+
+  testWidgets(
+    'dashboard retries a failed read and hides retry on revoked access',
+    (tester) async {
+      final backend = _ActivityBackend();
+      final feed = AdminActivityProvider(backend);
+      addTearDown(feed.dispose);
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: feed,
+          child: MaterialApp(
+            theme: AppTheme.theme,
+            home: Scaffold(body: CheckInActivityPanel(onOpen: () {})),
+          ),
+        ),
+      );
+      backend.requests.single.completeError(const CompanyException('Offline'));
+      await tester.pumpAndSettle();
+      final retry = find.text('Check-ins unavailable. Tap to retry');
+      await tester.tap(retry);
+      await tester.pump();
+      expect(find.text('Syncing check-ins'), findsOneWidget);
+      backend.requests.last.completeError(
+        const CompanyAccessException('Revoked'),
+      );
+      await tester.pumpAndSettle();
+      expect(retry, findsNothing);
+      expect(backend.requests, hasLength(2));
     },
   );
 

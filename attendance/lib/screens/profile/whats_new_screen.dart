@@ -8,7 +8,7 @@ import '../../services/release_notes_service.dart';
 import '../../services/network_status.dart';
 import '../../widgets/app_identity_footer.dart';
 import 'settings_layout.dart';
-import 'settings_sheets.dart';
+import '../login/sign_in_backdrop.dart';
 
 const _officeAndSettingsHighlights = '''
 ### Unread check-in activity
@@ -125,21 +125,182 @@ Future<String?> _loadNotes(
 
 Future<void> showWhatsNewSheet(BuildContext context, PackageInfo info) {
   final notes = _loadNotes(context, info, preferHighlights: true);
-  return showSettingsSheet<void>(
-    context,
-    (context) => SettingsSheetBody(
-      title: "What's new",
-      detail: AppInfo.versionLabel(info),
-      leading: const AttendanceMark(size: 48),
-      actions: [
-        _ReleaseNotes(notes, fallback: _releaseHighlights[info.version]),
-      ],
-      footer: FilledButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Got it'),
-      ),
-    ),
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    showDragHandle: false,
+    elevation: 0,
+    builder: (context) {
+      final theme = Theme.of(context);
+      final colors = theme.colorScheme;
+      return SafeArea(
+        top: false,
+        minimum: const EdgeInsets.all(16),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Material(
+            color: colors.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(28),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        children: [
+                          const _CheckInPreview(),
+                          const SizedBox(height: 20),
+                          Text(
+                            "What's new",
+                            style: theme.textTheme.headlineSmall,
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            AppInfo.versionLabel(info),
+                            style: theme.textTheme.labelMedium,
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 14),
+                          _ReleaseNotes(
+                            notes,
+                            fallback: _releaseHighlights[info.version],
+                            centered: true,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: colors.onSurface,
+                      foregroundColor: colors.surface,
+                      minimumSize: const Size(0, 52),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('OK'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    },
   );
+}
+
+class _CheckInPreview extends StatelessWidget {
+  const _CheckInPreview();
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    const lime = Color(0xffdcf597);
+    return ExcludeSemantics(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: still ? 1.0 : 0.0, end: 1.0),
+          duration: still ? Duration.zero : const Duration(milliseconds: 2100),
+          builder: (context, t, _) {
+            final progress = ((t - .18) / .55).clamp(0.0, 1.0);
+            final done = progress == 1;
+            return Stack(
+              alignment: Alignment.center,
+              children: [
+                Positioned.fill(child: AfterglowArt(play: t < 1)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 40,
+                  ),
+                  child: Transform.translate(
+                    offset: Offset(0, 24 * (1 - Curves.easeOut.transform(t))),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: const Color(0xf5191e17),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        done ? 'Checked in' : 'Checking in',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium
+                                            ?.copyWith(color: Colors.white),
+                                      ),
+                                      Text(
+                                        '9:41 AM',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelMedium
+                                            ?.copyWith(color: Colors.white70),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                ScaleTransition(
+                                  scale: AlwaysStoppedAnimation(
+                                    done
+                                        ? 1 +
+                                              .18 *
+                                                  Curves.easeOut.transform(
+                                                    (1 - t) / .27,
+                                                  )
+                                        : 1.0,
+                                  ),
+                                  child: CircleAvatar(
+                                    backgroundColor: lime,
+                                    foregroundColor: Colors.black,
+                                    child: Icon(
+                                      done
+                                          ? Icons.done_rounded
+                                          : Icons.camera_alt_outlined,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            LinearProgressIndicator(
+                              value: progress,
+                              color: lime,
+                              backgroundColor: Colors.white24,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
 }
 
 class WhatsNewScreen extends StatefulWidget {
@@ -194,7 +355,8 @@ class _WhatsNewScreenState extends State<WhatsNewScreen> {
 }
 
 class _ReleaseNotes extends StatelessWidget {
-  const _ReleaseNotes(this.notes, {this.fallback});
+  const _ReleaseNotes(this.notes, {this.fallback, this.centered = false});
+  final bool centered;
 
   final Future<String?> notes;
   final String? fallback;
@@ -223,6 +385,7 @@ class _ReleaseNotes extends StatelessWidget {
           ),
           child: GptMarkdown(
             markdown.trim(),
+            textAlign: centered ? TextAlign.center : TextAlign.start,
             // Release notes must not load external images or HTML embeds.
             html: false,
             imageBuilder: (_, _, _, _) => const SizedBox.shrink(),

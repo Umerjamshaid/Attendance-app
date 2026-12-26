@@ -1,10 +1,10 @@
 import 'package:attendance/config/ui_tokens.dart';
+import 'package:attendance/widgets/toolbar_actions.dart';
 import 'package:attendance/config/app_icons.dart';
 
 import 'dart:math' as math;
 
 import 'package:attendance/config/app_theme.dart';
-import 'package:attendance/models/attendance_record_model.dart';
 import 'package:attendance/providers/attendance_history_provider.dart';
 import 'package:attendance/providers/auth_provider.dart';
 import 'package:attendance/widgets/user-profile/profile_section_card.dart';
@@ -33,15 +33,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
   final ScrollController _scroll = ScrollController();
   final ValueNotifier<bool> _scrolled = ValueNotifier(false);
 
-  // Memoized date groups. The provider mutates its record
-  // list in place (insert / removeWhere), so the key is the list identity plus
-  // its length and first record id, which together change on every mutation.
-  List<AttendanceRecord>? _cachedRecords;
-  int _cachedLength = -1;
-  String? _cachedFirstId;
-  int? _cachedYear;
-  List<AttendanceGroup> _cachedGroups = const [];
   DateTime? _selectedDay;
+  bool _showHeatmap = false;
 
   @override
   void initState() {
@@ -72,26 +65,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
     _scrolled.value = _scroll.offset > 4;
   }
 
-  // Rebuilds the groups only when the records actually changed.
-  List<AttendanceGroup> _groupsFor(AttendanceHistoryProvider provider) {
-    final records = provider.records;
-    final firstId = records.isEmpty ? null : records.first.id;
-    final year = provider.today.year;
-    if (identical(_cachedRecords, records) &&
-        _cachedLength == records.length &&
-        _cachedFirstId == firstId &&
-        _cachedYear == year) {
-      return _cachedGroups;
-    }
-
-    _cachedRecords = records;
-    _cachedLength = records.length;
-    _cachedFirstId = firstId;
-    _cachedYear = year;
-    _cachedGroups = provider.groups;
-    return _cachedGroups;
-  }
-
   Future<void> _onRefresh() async {
     HapticFeedback.lightImpact();
     final userId = context.read<AuthProvider>().currentUser?.id;
@@ -104,7 +77,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final day = await showHistoryCalendar(
       context,
       today: history.today,
-      recordedDays: {for (final group in _groupsFor(history)) group.day},
+      recordedDays: {for (final group in history.groups) group.day},
       selectedDay: _selectedDay,
     );
     if (mounted && day != null) _filterByDay(day);
@@ -119,7 +92,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final historyProvider = context.watch<AttendanceHistoryProvider>();
-    final allGroups = _groupsFor(historyProvider);
+    final allGroups = historyProvider.groups;
     final selectedDay = _selectedDay;
     final groups = selectedDay == null
         ? allGroups
@@ -174,10 +147,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
               ),
             if (historyReady && historyProvider.records.isNotEmpty)
               SliverToBoxAdapter(
-                child: HistoryHeader(
-                  title: 'Your attendance',
-                  present: historyProvider.presentCount,
-                  absent: historyProvider.absentCount,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: sidePad),
+                  child: HistoryHeader(
+                    title: 'Your attendance',
+                    present: historyProvider.presentCount,
+                    absent: historyProvider.absentCount,
+                  ),
                 ),
               ),
             SliverPadding(
@@ -196,10 +172,33 @@ class _HistoryScreenState extends State<HistoryScreen> {
               ),
             ),
             if (historyReady && historyProvider.records.isNotEmpty)
-              SliverToBoxAdapter(
-                child: AttendanceRhythm(
-                  records: historyProvider.records,
-                  asOf: historyProvider.today,
+              SliverPadding(
+                padding: EdgeInsets.symmetric(horizontal: sidePad),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TextButton.icon(
+                        onPressed: () =>
+                            setState(() => _showHeatmap = !_showHeatmap),
+                        icon: AnimatedRotation(
+                          turns: _showHeatmap ? 0.5 : 0,
+                          duration: AppMotion.duration(context, AppMotion.fast),
+                          child: const Icon(AppIcons.chevronDown, size: 18),
+                        ),
+                        label: Text(
+                          _showHeatmap ? 'Hide heatmap' : 'Show heatmap',
+                        ),
+                      ),
+                      if (_showHeatmap)
+                        AttendanceRhythm(
+                          records: historyProvider.records,
+                          asOf: historyProvider.today,
+                          filterDay: selectedDay,
+                          onFilter: (day) => setState(() => _selectedDay = day),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             if (selectedDay != null)
@@ -286,21 +285,29 @@ class _HistoryScreenState extends State<HistoryScreen> {
         style: ProfileUi.body(context, weight: FontWeight.w600),
       ),
       actions: [
-        if (openCalendar != null)
-          IconButton(
-            tooltip: 'Filter by date',
-            onPressed: openCalendar,
-            icon: const Icon(
-              AppIcons.calendar,
-              size: AppLayout.compactIconSize,
-            ),
-          ),
-        if (openReplay != null)
-          IconButton(
-            tooltip: 'Check-in replay',
-            onPressed: openReplay,
-            icon: const Icon(AppIcons.history, size: AppLayout.compactIconSize),
-          ),
+        ToolbarActions(
+          children: [
+            if (openCalendar != null)
+              IconButton(
+                tooltip: 'Filter by date',
+                onPressed: openCalendar,
+                icon: const Icon(
+                  AppIcons.calendar,
+                  size: AppLayout.compactIconSize,
+                ),
+              ),
+            if (openReplay != null)
+              IconButton(
+                tooltip: 'Check-in replay',
+                onPressed: openReplay,
+                icon: const Icon(
+                  AppIcons.history,
+                  size: AppLayout.compactIconSize,
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(width: 8),
       ],
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(1),

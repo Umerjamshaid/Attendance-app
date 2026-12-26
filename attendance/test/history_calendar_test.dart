@@ -21,6 +21,30 @@ void main() {
   });
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  testWidgets('rhythm filters recorded days and tapping again clears', (
+    tester,
+  ) async {
+    await _mount(tester);
+    List<AttendanceGroup> groups() =>
+        tester.widget<HistorySubgroups>(find.byType(HistorySubgroups)).groups;
+    final count = groups().length;
+    expect(find.text('Attendance rhythm'), findsNothing);
+    await tester.tap(find.text('Show heatmap'));
+    await tester.pumpAndSettle();
+    final day = find.bySemanticsLabel(RegExp('November 4, 2026: Present'));
+    await tester.ensureVisible(day);
+    await tester.tap(day);
+    await tester.pumpAndSettle();
+    expect(groups().single.day, DateTime.utc(2026, 11, 4));
+    expect(find.byTooltip('Clear date filter'), findsOneWidget);
+    await tester.tap(day);
+    await tester.pumpAndSettle();
+    expect(groups(), hasLength(count));
+    await tester.tap(find.text('Hide heatmap'));
+    await tester.pumpAndSettle();
+    expect(find.text('Attendance rhythm'), findsNothing);
+  });
+
   testWidgets(
     'month browsing filters full dates and clearing restores history',
     (tester) async {

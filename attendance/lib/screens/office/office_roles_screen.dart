@@ -11,6 +11,7 @@ import '../../services/company_backend.dart';
 import '../../config/ui_tokens.dart';
 import '../../config/app_icons.dart';
 import '../../widgets/office/office_role_sheet.dart';
+import '../../widgets/office/roster_photos.dart';
 import 'office_plan_limit_sheet.dart';
 
 /// Owner-authorized role changes; existing employee invitation/activation UI is unchanged.
@@ -20,38 +21,15 @@ class OfficeRolesScreen extends StatefulWidget {
   State<OfficeRolesScreen> createState() => _OfficeRolesScreenState();
 }
 
-class _OfficeRolesScreenState extends State<OfficeRolesScreen> {
+class _OfficeRolesScreenState extends State<OfficeRolesScreen>
+    with RosterPhotos<OfficeRolesScreen> {
   late final CompanyBackend _backend = context.read<AuthProvider>().backend!;
   late Future<List<Employee>> _employees = _loadEmployees();
-  Map<String, String?> _avatars = const {};
-  int _loadRevision = 0;
   bool _busy = false;
 
-  Future<List<Employee>> _loadEmployees() async {
-    final revision = ++_loadRevision;
-    final employees =
-        (await _backend.employees())
-            .where((employee) => !employee.isRemoved)
-            .toList()
-          ..sort(
-            (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-          );
-    if (mounted && revision == _loadRevision) {
-      unawaited(_loadAvatars(employees, revision));
-    }
-    return employees;
-  }
-
-  Future<void> _loadAvatars(List<Employee> employees, int revision) async {
-    try {
-      final avatars = await _backend.employeeAvatars(employees);
-      if (mounted && revision == _loadRevision && avatars.isNotEmpty) {
-        setState(() => _avatars = {..._avatars, ...avatars});
-      }
-    } catch (_) {
-      // The roster remains usable with initials when photos are unavailable.
-    }
-  }
+  Future<List<Employee>> _loadEmployees() async =>
+      (await loadRoster(_backend)).where((e) => !e.isRemoved).toList()
+        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
   Future<bool> _change(
     Employee employee,
@@ -201,13 +179,7 @@ class _OfficeRolesScreenState extends State<OfficeRolesScreen> {
           SliverList.builder(
             itemCount: employees.length,
             itemBuilder: (context, index) {
-              final member = employees[index];
-              final employee = member.copyWith(
-                avatarUrl: _avatars[member.authUserId],
-                clearAvatarUrl:
-                    _avatars.containsKey(member.authUserId) &&
-                    _avatars[member.authUserId] == null,
-              );
+              final employee = withPhoto(employees[index]);
               final canEdit = !locked && employee.authUserId != null;
               return Material(
                 color: theme.colorScheme.surfaceContainerLow,
