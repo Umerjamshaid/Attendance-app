@@ -68,9 +68,7 @@ export function Motion({ children }) {
         },
         defaults: { ease: "none" },
       })
-        .to(".hero-shot-left", { x: -47, y: -20, rotation: -15 }, 0)
-        .to(".hero-shot-right", { x: 47, y: -20, rotation: 15 }, 0)
-        .to(".hero-shot-center", { y: -32 }, 0);
+        .to(".hero-shot", { y: -42, rotation: -3 }, 0);
     });
 
     return () => media.revert();
