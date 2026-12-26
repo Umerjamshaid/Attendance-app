@@ -63,7 +63,7 @@ class _LoginScreenState extends State<LoginScreen>
     super.initState();
     _animationController = AnimationController(
       vsync: this,
-      duration: AppMotion.entrance,
+      duration: const Duration(milliseconds: 220),
     );
     _fadeIn = CurvedAnimation(
       parent: _animationController,
@@ -149,9 +149,14 @@ class _LoginScreenState extends State<LoginScreen>
       child: Theme(
         data: theme.copyWith(
           inputDecorationTheme: theme.inputDecorationTheme.copyWith(
-            fillColor: colors.surfaceContainerLow,
+            filled: true,
+            fillColor: const Color(0xff252b22),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(18),
+              borderSide: BorderSide(color: colors.primary, width: 1.6),
+            ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppLayout.groupRadius),
+              borderRadius: BorderRadius.circular(18),
               borderSide: BorderSide(color: colors.outlineVariant),
             ),
           ),
@@ -176,6 +181,8 @@ class _LoginScreenState extends State<LoginScreen>
             constraints: const BoxConstraints(maxWidth: 488),
             child: LayoutBuilder(
               builder: (context, viewport) => SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minHeight: viewport.maxHeight),
                   child: Padding(
@@ -189,20 +196,6 @@ class _LoginScreenState extends State<LoginScreen>
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
                             const _BrandHeader(),
-                            const SizedBox(height: 28),
-                            Semantics(
-                              header: true,
-                              namesRoute: true,
-                              child: Text(
-                                'Sign in',
-                                style: AppTypography.heading.copyWith(
-                                  fontFamily: AppTypography.expressiveFamily,
-                                  fontSize: 28,
-                                  color: context.colors.onSurface,
-                                  shadows: _artTextShadows,
-                                ),
-                              ),
-                            ),
                             if (!company) ...[
                               const SizedBox(height: 8),
                               Text(
@@ -212,7 +205,7 @@ class _LoginScreenState extends State<LoginScreen>
                                 ),
                               ),
                             ],
-                            const SizedBox(height: 20),
+                            const SizedBox(height: 26),
                             if (company) ...[
                               ErrorShake(
                                 error: _idError,
@@ -394,14 +387,14 @@ class _LoginScreenState extends State<LoginScreen>
                                 label: const Text('Explore demo'),
                               ),
                             ],
-                            const SizedBox(height: 8),
-                            Text(
-                              company ? 'Company access is by invitation.' : 'Your Employee ID was provided when your account was created.',
-                              textAlign: TextAlign.center,
-                              style: AppTypography.caption.copyWith(
-                                color: context.colors.onSurfaceVariant,
+                            if (!company)
+                              Text(
+                                'Your employee ID was provided when your account was created.',
+                                textAlign: TextAlign.center,
+                                style: AppTypography.caption.copyWith(
+                                  color: context.colors.onSurfaceVariant,
+                                ),
                               ),
-                            ),
                           ],
                         ),
                       ),
@@ -424,55 +417,71 @@ class _LoginScreenState extends State<LoginScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.only(start: 12, bottom: 8),
-          child: Semantics(
-            header: true,
-            child: Text(
-              signupPage == null ? 'Other ways to sign in' : 'Account options',
-              style: AppTypography.label.copyWith(color: colors.primary),
-            ),
-          ),
-        ),
-        Material(
-          color: colors.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(AppLayout.groupRadius),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              if (hasOfficeCode) ...[
-                _LoginMethod(
-                  label: 'Use office code',
-                  icon: AppIcons.idBadge2,
-                  onTap: enabled ? () => _openOfficeCode(context, auth) : null,
+        Row(
+          children: [
+            Expanded(child: Divider(color: colors.outlineVariant)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Text(
+                'or',
+                style: AppTypography.caption.copyWith(
+                  color: colors.onSurfaceVariant,
                 ),
-                const Divider(height: 1, indent: 52, endIndent: 16),
-              ],
-              _LoginMethod(
-                label: 'Use email code',
-                icon: AppIcons.mail,
-                onTap: enabled
-                    ? () => Navigator.of(context).push<void>(
-                        MaterialPageRoute(
-                          builder: (_) => EmailCodeScreen(
-                            backend: auth.backend!,
-                            email: _controller.text,
-                          ),
-                        ),
-                      )
-                    : null,
               ),
-              if (signupPage != null) ...[
-                const Divider(height: 1, indent: 52, endIndent: 16),
-                _LoginMethod(
-                  label: 'Create an account',
-                  icon: AppIcons.plus,
-                  onTap: enabled ? () => _openSignup(context, signupPage) : null,
+            ),
+            Expanded(child: Divider(color: colors.outlineVariant)),
+          ],
+        ),
+        const SizedBox(height: 16),
+        LayoutBuilder(
+          builder: (context, bounds) {
+            final pair =
+                hasOfficeCode &&
+                bounds.maxWidth >= 330 &&
+                MediaQuery.textScalerOf(context).scale(14) <= 15;
+            final width = pair ? (bounds.maxWidth - 10) / 2 : bounds.maxWidth;
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                if (hasOfficeCode)
+                  SizedBox(
+                    width: width,
+                    child: _LoginMethod(
+                      label: 'Use office code',
+                      icon: AppIcons.idBadge2,
+                      onTap: enabled
+                          ? () => _openOfficeCode(context, auth)
+                          : null,
+                    ),
+                  ),
+                SizedBox(
+                  width: width,
+                  child: _LoginMethod(
+                    label: 'Use email code',
+                    icon: AppIcons.mail,
+                    onTap: enabled
+                        ? () => Navigator.of(context).push<void>(
+                            MaterialPageRoute(
+                              builder: (_) => EmailCodeScreen(
+                                backend: auth.backend!,
+                                email: _controller.text,
+                              ),
+                            ),
+                          )
+                        : null,
+                  ),
                 ),
               ],
-            ],
-          ),
+            );
+          },
         ),
+        if (signupPage != null)
+          TextButton.icon(
+            icon: const Icon(AppIcons.plus, size: 18),
+            label: const Text('Create an account'),
+            onPressed: enabled ? () => _openSignup(context, signupPage) : null,
+          ),
       ],
     );
   }
@@ -559,65 +568,52 @@ class _LoginMethod extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => ListTile(
-    enabled: onTap != null,
-    leading: Icon(icon, size: AppLayout.compactIconSize),
-    trailing: const Icon(
-      AppIcons.chevronRight,
-      size: AppLayout.compactIconSize,
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    onPressed: onTap,
+    style: OutlinedButton.styleFrom(
+      foregroundColor: context.colors.onSurface,
+      side: BorderSide(color: context.colors.outline),
+      minimumSize: const Size(0, 52),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
     ),
-    title: Text(label),
-    titleTextStyle: AppTypography.label.copyWith(
-      color: onTap == null
-          ? context.colors.onSurfaceVariant
-          : context.colors.onSurface,
-    ),
-    minTileHeight: AppLayout.controlHeight,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-    onTap: onTap,
+    icon: Icon(icon, size: 18),
+    label: Text(label, textAlign: TextAlign.center, style: AppTypography.label),
   );
 }
-
-const _artTextShadows = [
-  Shadow(color: Color(0xff181d11), blurRadius: 4),
-  Shadow(color: Colors.black87, blurRadius: 3, offset: Offset(0, 1)),
-];
 
 class _BrandHeader extends StatelessWidget {
   const _BrandHeader();
 
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const AttendanceMark(size: 52),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                AppInfo.name,
-                style: AppTypography.title.copyWith(
-                  color: context.colors.onSurface,
-                  shadows: _artTextShadows,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'Office attendance',
-                style: AppTypography.caption.copyWith(
-                  color: context.colors.onSurfaceVariant,
-                  shadows: _artTextShadows,
-                ),
-              ),
-            ],
+  Widget build(BuildContext context) => Column(
+    children: [
+      TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0.78, end: 1),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 380),
+        curve: Curves.easeOutBack,
+        builder: (_, value, child) =>
+            Transform.scale(scale: value, child: child),
+        child: const AttendanceMark(size: 68),
+      ),
+      const SizedBox(height: 18),
+      Semantics(
+        header: true,
+        namesRoute: true,
+        child: Text(
+          'Sign in to ${AppInfo.name}',
+          textAlign: TextAlign.center,
+          style: AppTypography.heading.copyWith(
+            fontFamily: AppTypography.expressiveFamily,
+            fontSize: 28,
+            color: context.colors.onSurface,
           ),
         ),
-      ],
-    );
-  }
+      ),
+    ],
+  );
 }
 
 class _EmployeeIdField extends StatelessWidget {

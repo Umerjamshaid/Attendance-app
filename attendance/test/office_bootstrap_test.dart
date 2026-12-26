@@ -65,9 +65,9 @@ void main() {
       expect(prefs.getString('last_seen_release'), '1.1.1');
       await prefs.setString('last_seen_release', '1.1.1+6038');
 
-      await launch('1.1.2', '8039');
+      await launch('1.1.3', '8040');
       expect(sheetText("What's new"), findsOneWidget);
-      expect(sheetText('Version 1.1.2 (Build 8039)'), findsOneWidget);
+      expect(sheetText('Version 1.1.3 (Build 8040)'), findsOneWidget);
       for (
         var attempt = 0;
         attempt < 40 && find.byType(GptMarkdown).evaluate().isEmpty;
@@ -79,18 +79,33 @@ void main() {
         await tester.pump();
       }
       final notes = tester.widget<GptMarkdown>(find.byType(GptMarkdown));
-      expect(notes.data, contains('History calendar'));
+      expect(notes.data, contains('History refresh'));
+      expect(notes.data, contains('Attendance rhythm'));
       expect(notes.data, isNot(contains('### Details')));
-      expect(prefs.getString('last_seen_release'), '1.1.2');
+      expect(prefs.getString('last_seen_release'), '1.1.3');
 
       // Restart without dismissing the sheet.
-      await launch('1.1.2', '8039');
+      await launch('1.1.3', '8040');
       expect(find.byType(BottomSheet), findsNothing);
 
       await launch('1.1.1', '6038');
       expect(find.byType(BottomSheet), findsNothing);
-      expect(prefs.getString('last_seen_release'), '1.1.2');
-      await launch('1.1.2', '8040');
+      expect(prefs.getString('last_seen_release'), '1.1.3');
+      await launch('1.1.3', '8043');
+      expect(find.byType(BottomSheet), findsNothing);
+      await launch('1.1.4', '8044');
+      expect(sheetText('Version 1.1.4 (Build 8044)'), findsOneWidget);
+      expect(prefs.getString('last_seen_release'), '1.1.4');
+      await launch('1.1.4', '8044');
+      expect(find.byType(BottomSheet), findsNothing);
+      await launch('1.1.5', '8045');
+      expect(sheetText('Version 1.1.5 (Build 8045)'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      expect(sheetText('Checked in'), findsOneWidget);
+      await tester.tap(sheetText('OK'));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(prefs.getString('last_seen_release'), '1.1.5');
+      await launch('1.1.5', '8045');
       expect(find.byType(BottomSheet), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());

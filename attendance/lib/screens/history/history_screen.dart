@@ -1,16 +1,19 @@
 import 'package:attendance/config/ui_tokens.dart';
+import 'package:attendance/widgets/toolbar_actions.dart';
 import 'package:attendance/config/app_icons.dart';
 
 import 'dart:math' as math;
 
 import 'package:attendance/config/app_theme.dart';
-import 'package:attendance/models/attendance_record_model.dart';
 import 'package:attendance/providers/attendance_history_provider.dart';
 import 'package:attendance/providers/auth_provider.dart';
 import 'package:attendance/widgets/user-profile/profile_section_card.dart';
 import 'package:attendance/widgets/demo_mode_notice.dart';
+import 'package:attendance/widgets/history/attendance_rhythm.dart';
+import 'package:attendance/widgets/history/attendance_card.dart';
 import 'package:attendance/widgets/history/check_in_replay.dart';
 import 'package:attendance/widgets/history/history_calendar.dart';
+import 'package:attendance/widgets/history/history_header.dart';
 import 'package:attendance/widgets/history/history_subgroups.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -30,15 +33,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
   final ScrollController _scroll = ScrollController();
   final ValueNotifier<bool> _scrolled = ValueNotifier(false);
 
-  // Memoized date groups. The provider mutates its record
-  // list in place (insert / removeWhere), so the key is the list identity plus
-  // its length and first record id, which together change on every mutation.
-  List<AttendanceRecord>? _cachedRecords;
-  int _cachedLength = -1;
-  String? _cachedFirstId;
-  int? _cachedYear;
-  List<AttendanceGroup> _cachedGroups = const [];
   DateTime? _selectedDay;
+  bool _showHeatmap = false;
 
   @override
   void initState() {
@@ -69,26 +65,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
     _scrolled.value = _scroll.offset > 4;
   }
 
-  // Rebuilds the groups only when the records actually changed.
-  List<AttendanceGroup> _groupsFor(AttendanceHistoryProvider provider) {
-    final records = provider.records;
-    final firstId = records.isEmpty ? null : records.first.id;
-    final year = provider.today.year;
-    if (identical(_cachedRecords, records) &&
-        _cachedLength == records.length &&
-        _cachedFirstId == firstId &&
-        _cachedYear == year) {
-      return _cachedGroups;
-    }
-
-    _cachedRecords = records;
-    _cachedLength = records.length;
-    _cachedFirstId = firstId;
-    _cachedYear = year;
-    _cachedGroups = provider.groups;
-    return _cachedGroups;
-  }
-
   Future<void> _onRefresh() async {
     HapticFeedback.lightImpact();
     final userId = context.read<AuthProvider>().currentUser?.id;
@@ -101,7 +77,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final day = await showHistoryCalendar(
       context,
       today: history.today,
-      recordedDays: {for (final group in _groupsFor(history)) group.day},
+      recordedDays: {for (final group in history.groups) group.day},
       selectedDay: _selectedDay,
     );
     if (mounted && day != null) _filterByDay(day);
@@ -116,7 +92,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final historyProvider = context.watch<AttendanceHistoryProvider>();
-    final allGroups = _groupsFor(historyProvider);
+    final allGroups = historyProvider.groups;
     final selectedDay = _selectedDay;
     final groups = selectedDay == null
         ? allGroups
@@ -144,8 +120,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
           sidePadding: sidePad + ProfileUi.gutter,
           pinnedTop: MediaQuery.paddingOf(context).top + kToolbarHeight + 1,
           bottomPadding: 40 + MediaQuery.paddingOf(context).bottom,
-          itemBuilder: (context, record) =>
-              _AttendanceRecordRow(record: record),
+          today: historyProvider.today,
+          itemBuilder: (context, record) => CompactAttendanceCard(
+            key: ValueKey('attendance-card:${record.id}'),
+            record: record,
+            grouped: true,
+          ),
           leadingSlivers: [
             _buildSliverAppBar(
               openReplay: historyReady && allGroups.isNotEmpty
@@ -165,6 +145,17 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 ),
                 sliver: const SliverToBoxAdapter(child: DemoModeNotice()),
               ),
+            if (historyReady && historyProvider.records.isNotEmpty)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: sidePad),
+                  child: HistoryHeader(
+                    title: 'Your attendance',
+                    present: historyProvider.presentCount,
+                    absent: historyProvider.absentCount,
+                  ),
+                ),
+              ),
             SliverPadding(
               padding: EdgeInsets.symmetric(horizontal: sidePad),
               sliver: SliverToBoxAdapter(
@@ -180,6 +171,36 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 ),
               ),
             ),
+            if (historyReady && historyProvider.records.isNotEmpty)
+              SliverPadding(
+                padding: EdgeInsets.symmetric(horizontal: sidePad),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TextButton.icon(
+                        onPressed: () =>
+                            setState(() => _showHeatmap = !_showHeatmap),
+                        icon: AnimatedRotation(
+                          turns: _showHeatmap ? 0.5 : 0,
+                          duration: AppMotion.duration(context, AppMotion.fast),
+                          child: const Icon(AppIcons.chevronDown, size: 18),
+                        ),
+                        label: Text(
+                          _showHeatmap ? 'Hide heatmap' : 'Show heatmap',
+                        ),
+                      ),
+                      if (_showHeatmap)
+                        AttendanceRhythm(
+                          records: historyProvider.records,
+                          asOf: historyProvider.today,
+                          filterDay: selectedDay,
+                          onFilter: (day) => setState(() => _selectedDay = day),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
             if (selectedDay != null)
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(
@@ -264,21 +285,29 @@ class _HistoryScreenState extends State<HistoryScreen> {
         style: ProfileUi.body(context, weight: FontWeight.w600),
       ),
       actions: [
-        if (openCalendar != null)
-          IconButton(
-            tooltip: 'Filter by date',
-            onPressed: openCalendar,
-            icon: const Icon(
-              AppIcons.calendar,
-              size: AppLayout.compactIconSize,
-            ),
-          ),
-        if (openReplay != null)
-          IconButton(
-            tooltip: 'Check-in replay',
-            onPressed: openReplay,
-            icon: const Icon(AppIcons.history, size: AppLayout.compactIconSize),
-          ),
+        ToolbarActions(
+          children: [
+            if (openCalendar != null)
+              IconButton(
+                tooltip: 'Filter by date',
+                onPressed: openCalendar,
+                icon: const Icon(
+                  AppIcons.calendar,
+                  size: AppLayout.compactIconSize,
+                ),
+              ),
+            if (openReplay != null)
+              IconButton(
+                tooltip: 'Check-in replay',
+                onPressed: openReplay,
+                icon: const Icon(
+                  AppIcons.history,
+                  size: AppLayout.compactIconSize,
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(width: 8),
       ],
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(1),
@@ -388,32 +417,6 @@ class _HistoryOverview extends StatelessWidget {
             },
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: _Count(
-                  value: isLoading ? null : present,
-                  label: 'Days present',
-                  color: context.attendancePresent,
-                ),
-              ),
-              Container(
-                width: 1,
-                height: 36,
-                color: context.colors.outlineVariant,
-              ),
-              Expanded(
-                child: _Count(
-                  value: isLoading ? null : absent,
-                  label: 'Days absent',
-                  color: context.attendanceAbsent,
-                ),
-              ),
-            ],
-          ),
-        ),
       ],
     );
   }
@@ -462,73 +465,6 @@ class _Fact extends StatelessWidget {
                 child: Text(
                   label,
                   maxLines: 2,
-                  style: ProfileUi.caption(context),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Centered count with a dot + label below; counts up when it changes.
-class _Count extends StatelessWidget {
-  final int? value;
-  final String label;
-  final Color color;
-
-  const _Count({required this.value, required this.label, required this.color});
-
-  TextStyle _numberStyle(BuildContext context) => AppTypography.style(
-    fontSize: 24,
-    height: 1.2,
-    fontWeight: FontWeight.w600,
-    color: context.colors.onSurface,
-    fontFeatures: const [FontFeature.tabularFigures()],
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final v = value;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-
-    return Semantics(
-      label: '$label: ${v ?? 'loading'}',
-      excludeSemantics: true,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: v == null
-                ? Text('—', style: _numberStyle(context))
-                : TweenAnimationBuilder<int>(
-                    tween: IntTween(begin: 0, end: v),
-                    duration: reduceMotion
-                        ? Duration.zero
-                        : const Duration(milliseconds: 600),
-                    curve: Curves.easeOutCubic,
-                    builder: (_, animated, _) =>
-                        Text('$animated', style: _numberStyle(context)),
-                  ),
-          ),
-          const SizedBox(height: 4),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 2,
-                  textAlign: TextAlign.center,
                   style: ProfileUi.caption(context),
                 ),
               ),
@@ -602,87 +538,6 @@ class _MonthRing extends StatelessWidget {
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-// --- Grouped attendance history ---
-
-class _AttendanceRecordRow extends StatelessWidget {
-  const _AttendanceRecordRow({required this.record});
-
-  final AttendanceRecord record;
-
-  String _formatTime(DateTime dt) {
-    final hour = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
-    final period = dt.hour >= 12 ? 'PM' : 'AM';
-    return '${hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')} $period';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isPresent = record.isPresent;
-    final color = isPresent
-        ? context.attendancePresent
-        : context.attendanceAbsent;
-    final timeStr = _formatTime(record.timestamp);
-    final title = isPresent ? 'Present' : 'Absent';
-    final device = record.device.isEmpty || record.device == 'unknown'
-        ? null
-        : record.device;
-
-    return Semantics(
-      container: true,
-      label: '$title, $timeStr${device == null ? '' : ', $device'}',
-      excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: ProfileUi.rowInset,
-          vertical: 12,
-        ),
-        child: Row(
-          children: [
-            Icon(isPresent ? AppIcons.circleCheck : AppIcons.circleX, size: 24),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    title,
-                    style: ProfileUi.small(
-                      context,
-                      color: color,
-                      weight: FontWeight.w600,
-                    ),
-                  ),
-                  if (device != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      device,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: ProfileUi.caption(context),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              timeStr,
-              style: AppTypography.style(
-                fontSize: 14,
-                height: 1.2,
-                fontWeight: FontWeight.w600,
-                color: context.colors.onSurface,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ],
         ),
       ),
     );

@@ -2,6 +2,47 @@
 
 ## Unreleased
 
+## 1.1.5 - 2026-12-26
+
+### Highlights
+
+Follow your check-in from photo to confirmation. Admins can catch up on office activity from the bell, and everyone gets a quick tour after each update.
+
+### Details
+
+- The new update panel includes an animated check-in preview and respects reduced motion.
+- Sign-in uses Afterglow on supported phones. History and office photos have also been refreshed.
+- Office activity alerts are in-app only. Background push is not enabled.
+
+## 1.1.4 - 2026-12-26
+
+### Highlights
+
+- **Check-in progress:** Follow each step from opening the camera to checking
+  your location and saving your check-in.
+- **Admin alerts:** Preview unread check-ins on the dashboard. If a live
+  update arrives before the record is ready, Attendance now retries.
+- **Sign-in:** The Afterglow background now uses Rive on supported phones.
+  Reduce Motion keeps the background still.
+- **History and teams:** Expand the activity calendar in History and see
+  employee photos when managing roles from Settings.
+
+### Details
+
+- The Admin bell indicates when the inbox is syncing. A failed refresh
+  offers a retry without requiring you to leave the dashboard.
+- Alerts are in-app only. The activity inbox remains available from the bell.
+
+## 1.1.3 - 2026-12-22
+
+### Highlights
+
+- **History refresh:** See present and absent totals at a glance, with compact
+  attendance rows grouped under pinned day headers. Today and yesterday are
+  called out clearly.
+- **Attendance rhythm:** Scan six months of recorded activity more easily on
+  narrow screens; month labels no longer crowd one another.
+
 ## 1.1.2 - 2026-12-13
 
 ### Highlights

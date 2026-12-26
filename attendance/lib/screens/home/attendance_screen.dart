@@ -15,6 +15,7 @@ import 'package:attendance/services/attendance_submission_service_factory.dart';
 import 'package:attendance/services/location_service.dart';
 import 'package:attendance/services/network_status.dart';
 import 'package:attendance/widgets/home/attendance_button.dart';
+import 'package:attendance/widgets/home/check_in_progress.dart';
 import 'package:attendance/widgets/demo_mode_notice.dart';
 import 'package:attendance/widgets/office/office_selector_header.dart';
 import 'package:attendance/widgets/home/attendance_summary_card.dart';
@@ -39,7 +40,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     with SingleTickerProviderStateMixin {
   bool _isCheckedIn = false;
   String _checkInTime = '';
-  bool _isLocalLoading = false;
+  CheckInStage? _stage;
   int _confirmedCheckIns = 0;
   late AnimationController _successController;
   late Animation<double> _scaleAnimation;
@@ -84,13 +85,13 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   void _handleCheckIn() async {
     final attendanceProvider = context.read<AttendanceProvider>();
     final historyProvider = context.read<AttendanceHistoryProvider>();
-    if (_isLocalLoading ||
+    if (_stage != null ||
         attendanceProvider.isLoading ||
         attendanceProvider.isPreview) {
       return;
     }
     XFile? image;
-    setState(() => _isLocalLoading = true);
+    setState(() => _stage = CheckInStage.camera);
     try {
       // 1. Check Camera Permission (shows the system prompt if not yet granted)
       var cameraStatus = await Permission.camera.status;
@@ -133,6 +134,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       }
 
       // 2. Open front camera and take a photo
+      if (!mounted) return;
       final ImagePicker picker = ImagePicker();
       try {
         image = await picker.pickImage(
@@ -161,9 +163,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       if (!mounted) return;
       final capturedAt = DateTime.now();
 
-      setState(() {
-        _isLocalLoading = true;
-      });
+      setState(() => _stage = CheckInStage.photo);
 
       try {
         // 3. Convert image to base64
@@ -172,9 +172,11 @@ class _AttendanceScreenState extends State<AttendanceScreen>
         final base64Image = base64Encode(bytes);
 
         // 4. Fetch verified GPS location
+        setState(() => _stage = CheckInStage.location);
         final position = await LocationService().getVerifiedLocation();
         if (!mounted) return;
         attendanceProvider.backend?.validateContext();
+        setState(() => _stage = CheckInStage.saving);
 
         if (attendanceProvider.isCompanyMode) {
           final record = await attendanceProvider.submitPhoto(
@@ -185,8 +187,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
             accuracy: position.accuracy,
             capturedAt: capturedAt,
           );
-          historyProvider.acceptSubmittedRecord(record);
           if (!mounted) return;
+          historyProvider.acceptSubmittedRecord(record);
           setState(() {
             _isCheckedIn = true;
             _checkInTime = attendanceProvider.checkInTime;
@@ -291,14 +293,9 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           ),
           kind: ToastKind.error,
         );
-      } finally {
-        if (mounted) {
-          setState(() {
-            _isLocalLoading = false;
-          });
-        }
       }
     } finally {
+      if (mounted) setState(() => _stage = null);
       if (attendanceProvider.isCompanyMode && image != null) {
         try {
           await File(image.path).delete();
@@ -306,7 +303,6 @@ class _AttendanceScreenState extends State<AttendanceScreen>
           /* The platform may have already cleared its temporary capture. */
         }
       }
-      if (mounted) setState(() => _isLocalLoading = false);
     }
   }
 
@@ -398,12 +394,12 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                       const OfficeSelectorHeader(),
                       if (attendanceProvider.isPreview) const DemoModeNotice(),
                       const SizedBox(height: 24),
-                      _LiveClockHero(isCheckedIn: isCheckedIn),
+                      _LiveClockHero(isCheckedIn: isCheckedIn, stage: _stage),
                       const SizedBox(height: 16),
                       Center(
                         child: AttendanceButton(
                           isLoading:
-                              _isLocalLoading || attendanceProvider.isLoading,
+                              _stage != null || attendanceProvider.isLoading,
                           onTap: _handleCheckIn,
                           confirmedCheckIns: _confirmedCheckIns,
                           pulseEnabled: !isCheckedIn,
@@ -516,7 +512,8 @@ class _LocationNote extends StatelessWidget {
 // ─── Live Clock Hero ──────────────────────────────────────────────────
 class _LiveClockHero extends StatefulWidget {
   final bool isCheckedIn;
-  const _LiveClockHero({required this.isCheckedIn});
+  final CheckInStage? stage;
+  const _LiveClockHero({required this.isCheckedIn, required this.stage});
 
   @override
   State<_LiveClockHero> createState() => _LiveClockHeroState();
@@ -618,23 +615,26 @@ class _LiveClockHeroState extends State<_LiveClockHero> {
             ),
           ),
           const SizedBox(height: 6),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 200),
-            child: Text(
-              widget.isCheckedIn
-                  ? 'You’re checked in for today'
-                  : 'Tap below to mark attendance',
-              key: ValueKey(widget.isCheckedIn),
-              textAlign: TextAlign.center,
-              style: ProfileUi.small(
-                context,
-                weight: FontWeight.w500,
-                color: widget.isCheckedIn
-                    ? context.attendancePresent
-                    : context.colors.onSurfaceVariant,
+          if (widget.stage case final stage?)
+            CheckInProgress(stage)
+          else
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: Text(
+                widget.isCheckedIn
+                    ? 'You’re checked in for today'
+                    : 'Tap below to mark attendance',
+                key: ValueKey(widget.isCheckedIn),
+                textAlign: TextAlign.center,
+                style: ProfileUi.small(
+                  context,
+                  weight: FontWeight.w500,
+                  color: widget.isCheckedIn
+                      ? context.attendancePresent
+                      : context.colors.onSurfaceVariant,
+                ),
               ),
             ),
-          ),
         ],
       ),
     );

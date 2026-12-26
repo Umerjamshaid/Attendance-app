@@ -48,6 +48,13 @@ class _Backend extends PreviewCompanyBackend {
   final removals = <String>[];
   final reinvites = <String>[];
   bool failRead = false;
+  final photoRequests = <List<String?>>[];
+  @override
+  Future<Map<String, String?>> employeeAvatars(List<Employee> employees) async {
+    photoRequests.add(employees.map((e) => e.authUserId).toList());
+    return {'current-user': 'https://example.invalid/avatar.png'};
+  }
+
   @override
   bool get isPreview => false;
   @override
@@ -185,6 +192,37 @@ void main() {
     await auth.refreshSession();
     return (auth, OfficeProvider(auth));
   }
+
+  testWidgets(
+    'Employees and Roles sign only linked profiles and use their photos',
+    (tester) async {
+      final backend = _Backend();
+      final (auth, offices) = await officeSession(backend, owner: true);
+      backend.roster = [backend.roster.first, _sam];
+      await mount(
+        tester,
+        const EmployeeManagementScreen(),
+        auth: auth,
+        offices: offices,
+      );
+      for (final screen in ['Employees', 'Roles']) {
+        if (screen == 'Roles') {
+          await tester.tap(find.byTooltip('Roles'));
+          await tester.pumpAndSettle();
+        }
+        expect(backend.photoRequests.last, ['current-user']);
+        final avatars = tester.widgetList<OfficeRoleAvatar>(
+          find.byType(OfficeRoleAvatar),
+        );
+        expect(
+          avatars.first.employee.avatarUrl,
+          'https://example.invalid/avatar.png',
+        );
+        expect(avatars.last.employee.avatarUrl, isNull);
+      }
+      expect(backend.photoRequests, hasLength(2));
+    },
+  );
 
   testWidgets('live employee search matches all fields without new requests', (
     tester,
