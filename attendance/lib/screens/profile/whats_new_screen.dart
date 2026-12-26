@@ -8,7 +8,7 @@ import '../../services/release_notes_service.dart';
 import '../../services/network_status.dart';
 import '../../widgets/app_identity_footer.dart';
 import 'settings_layout.dart';
-import '../login/sign_in_backdrop.dart';
+import 'release_stamp.dart';
 
 const _officeAndSettingsHighlights = '''
 ### Unread check-in activity
@@ -153,7 +153,7 @@ Future<void> showWhatsNewSheet(BuildContext context, PackageInfo info) {
                     child: SingleChildScrollView(
                       child: Column(
                         children: [
-                          const _CheckInPreview(),
+                          const ReleaseStamp(),
                           const SizedBox(height: 20),
                           Text(
                             "What's new",
@@ -197,110 +197,6 @@ Future<void> showWhatsNewSheet(BuildContext context, PackageInfo info) {
       );
     },
   );
-}
-
-class _CheckInPreview extends StatelessWidget {
-  const _CheckInPreview();
-
-  @override
-  Widget build(BuildContext context) {
-    final still = MediaQuery.disableAnimationsOf(context);
-    const lime = Color(0xffdcf597);
-    return ExcludeSemantics(
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: still ? 1.0 : 0.0, end: 1.0),
-          duration: still ? Duration.zero : const Duration(milliseconds: 2100),
-          builder: (context, t, _) {
-            final progress = ((t - .18) / .55).clamp(0.0, 1.0);
-            final done = progress == 1;
-            return Stack(
-              alignment: Alignment.center,
-              children: [
-                Positioned.fill(child: AfterglowArt(play: t < 1)),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 40,
-                  ),
-                  child: Transform.translate(
-                    offset: Offset(0, 24 * (1 - Curves.easeOut.transform(t))),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: const Color(0xf5191e17),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        done ? 'Checked in' : 'Checking in',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleMedium
-                                            ?.copyWith(color: Colors.white),
-                                      ),
-                                      Text(
-                                        '9:41 AM',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .labelMedium
-                                            ?.copyWith(color: Colors.white70),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                ScaleTransition(
-                                  scale: AlwaysStoppedAnimation(
-                                    done
-                                        ? 1 +
-                                              .18 *
-                                                  Curves.easeOut.transform(
-                                                    (1 - t) / .27,
-                                                  )
-                                        : 1.0,
-                                  ),
-                                  child: CircleAvatar(
-                                    backgroundColor: lime,
-                                    foregroundColor: Colors.black,
-                                    child: Icon(
-                                      done
-                                          ? Icons.done_rounded
-                                          : Icons.camera_alt_outlined,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            LinearProgressIndicator(
-                              value: progress,
-                              color: lime,
-                              backgroundColor: Colors.white24,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-      ),
-    );
-  }
 }
 
 class WhatsNewScreen extends StatefulWidget {
