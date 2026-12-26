@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Admin tools:** Open employee management and attendance reports from
+  one menu beside the check-in bell. Only available actions appear.
+
 ## 1.1.2 - 2026-12-13
 
 ### Highlights
