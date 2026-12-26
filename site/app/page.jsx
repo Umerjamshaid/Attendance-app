@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import {
   AndroidLogoIcon,
-  ArrowDownIcon,
+  DownloadSimpleIcon,
   ArrowUpRightIcon,
   CameraIcon,
   EnvelopeSimpleIcon,
@@ -95,36 +95,40 @@ export default function Home() {
       <>
       <a className="skip-link" href="#main">Skip to content</a>
       <div className="hero" id="top">
+        <img className="meadow" src={`${base}/brand/meadow.webp`} alt="" fetchPriority="high" />
         <header className="wrap topbar">
           <Wordmark />
           <nav aria-label="Main navigation">
             <a className="nav-section" href="#features">Features</a>
-            <a className="nav-section" href="#rhythm">Rhythm</a>
             <a className="nav-section" href="#workflow">How it works</a>
-            <a className="nav-download" href="#get">Get the app <ArrowDownIcon size={16} aria-hidden="true" /></a>
+            <a className="nav-section" href="#questions">FAQ</a>
+            <a className="nav-download" href="#get">Get the app <DownloadSimpleIcon size={18} weight="bold" aria-hidden="true" /></a>
           </nav>
         </header>
-        <div className="wrap hero-copy">
-          <h1 data-hero-title aria-label="P Attendance">
-            <span aria-hidden="true">P</span>{" "}<span aria-hidden="true">Attendance</span>
+        <div className="wrap hero-layout">
+        <div className="hero-copy">
+          <h1 data-hero-title aria-label="Attendance in one photo.">
+            <span aria-hidden="true">Attendance</span><br />
+            <span aria-hidden="true">in </span>{" "}<span className="underlined" aria-hidden="true">one photo.</span>
           </h1>
-          <p data-hero-copy>One photo marks the start of your workday. Your office, time and check-in stay together.</p>
+          <p data-hero-copy>Check in with a photo, track your workdays, and see who’s in across all your offices.</p>
           <div className="actions hero-actions" data-hero-actions>
-            <a className="button button-lime" href="#get">
-              <AndroidLogoIcon size={18} weight="fill" aria-hidden="true" /> Try on Android
+            <a className="button button-forest" href={apk || `${repo}/releases/latest`}>
+              <AndroidLogoIcon size={23} weight="fill" aria-hidden="true" /> Get for Android
             </a>
             <a className="button button-outline" href={repo}>
-              <GithubLogoIcon size={18} weight="fill" aria-hidden="true" /> View on GitHub
+              <GithubLogoIcon size={22} weight="fill" aria-hidden="true" /> GitHub
             </a>
           </div>
         </div>
         <ScreenDeck />
+        </div>
       </div>
       <main id="main">
         <section id="features" className="feature-band">
           <div className="wrap">
             <div className="section-intro">
-              <SectionTitle>From check-in to review.</SectionTitle>
+              <SectionTitle>A closer look at P Attendance.</SectionTitle>
               <p>Employees see their own records. Admins see the offices they manage.</p>
             </div>
             <Tour />
