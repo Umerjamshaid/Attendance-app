@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../config/app_theme.dart';
 import '../../providers/theme_provider.dart';
+import '../../widgets/user-profile/profile_press.dart';
 import 'settings_layout.dart';
 
 String themeModeLabel(ThemeMode mode) => switch (mode) {
@@ -67,22 +68,37 @@ class AppearanceScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 24),
-        SettingsSection(
-          title: 'Color palette',
-          rows: [
-            for (final palette in AppPalette.values)
-              _AppearanceOption(
-                label: palette.label,
-                preview: _PaletteSwatch(
-                  AppTheme.forPalette(palette, brightness).colorScheme,
-                ),
-                selected: provider.palette == palette,
-                onTap: provider.busy
-                    ? null
-                    : () =>
-                          _save(context, () => provider.selectPalette(palette)),
-              ),
-          ],
+        Text('Color palette', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 12),
+        LayoutBuilder(
+          builder: (context, box) {
+            final columns =
+                MediaQuery.textScalerOf(context).scale(14) > 20 ||
+                    box.maxWidth < 300
+                ? 1
+                : 2;
+            return Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                for (final palette in AppPalette.values)
+                  SizedBox(
+                    width: (box.maxWidth - 12 * (columns - 1)) / columns,
+                    child: _PaletteTile(
+                      palette: palette,
+                      brightness: brightness,
+                      selected: provider.palette == palette,
+                      onTap: provider.busy
+                          ? null
+                          : () => _save(
+                              context,
+                              () => provider.selectPalette(palette),
+                            ),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
         if (provider.busy) const Center(child: LinearProgressIndicator()),
       ],
@@ -252,7 +268,7 @@ class _AppearanceOption extends StatelessWidget {
     return Semantics(
       selected: selected,
       button: true,
-      child: InkWell(
+      child: ProfilePress(
         onTap: onTap,
         child: AnimatedContainer(
           duration: duration,
@@ -305,33 +321,119 @@ class _ThemePreview extends StatelessWidget {
   }
 }
 
-class _PaletteSwatch extends StatelessWidget {
-  const _PaletteSwatch(this.colors);
+class _PaletteTile extends StatelessWidget {
+  const _PaletteTile({
+    required this.palette,
+    required this.brightness,
+    required this.selected,
+    required this.onTap,
+  });
 
-  final ColorScheme colors;
+  final AppPalette palette;
+  final Brightness brightness;
+  final bool selected;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 32,
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border.all(color: colors.outline),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      position: DecorationPosition.foreground,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(6),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(flex: 2, child: ColoredBox(color: colors.primary)),
-            Expanded(child: ColoredBox(color: colors.primaryContainer)),
-            Expanded(child: ColoredBox(color: colors.surface)),
-          ],
+  Widget build(BuildContext context) {
+    final colors = AppTheme.forPalette(palette, brightness).colorScheme;
+    final still = MediaQuery.disableAnimationsOf(context);
+    final duration = still ? Duration.zero : const Duration(milliseconds: 320);
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        color: colors.surface,
+        child: ProfilePress(
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: selected
+                    ? colors.primary
+                    : context.colors.outlineVariant,
+                width: 2,
+              ),
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        palette.label,
+                        style: Theme.of(context).textTheme.titleSmall
+                            ?.copyWith(color: colors.onSurface),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    AnimatedScale(
+                      duration: duration,
+                      curve: Curves.easeOutBack,
+                      scale: selected ? 1 : .72,
+                      child: Icon(
+                        selected ? AppIcons.circleCheck : AppIcons.circle,
+                        size: 22,
+                        color: selected ? colors.primary : colors.outline,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                ExcludeSemantics(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: colors.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(9),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 16,
+                            backgroundColor: colors.primary,
+                            child: Icon(
+                              AppIcons.fingerprint,
+                              color: colors.onPrimary,
+                              size: 19,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(height: 5, color: colors.onSurface),
+                                const SizedBox(height: 6),
+                                FractionallySizedBox(
+                                  widthFactor: .6,
+                                  child: Container(
+                                    height: 4,
+                                    color: colors.tertiary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _PreviewSurface extends StatelessWidget {

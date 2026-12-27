@@ -10,6 +10,7 @@ import 'package:attendance/providers/theme_provider.dart';
 import 'package:attendance/screens/admin/set_attendance_window_sheet.dart';
 import 'package:attendance/screens/profile/appearance_screen.dart';
 import 'package:attendance/screens/profile/profile_details_screen.dart';
+import 'package:attendance/screens/profile/profile_editors.dart';
 import 'package:attendance/screens/profile/settings_screen.dart';
 import 'package:attendance/services/local_storage_service.dart';
 import 'package:attendance/widgets/app_identity_footer.dart';
@@ -32,6 +33,46 @@ void main() {
       buildNumber: '6',
       buildSignature: '',
     );
+  });
+
+  testWidgets('Edit profile opens separate name and description sheets', (
+    tester,
+  ) async {
+    final auth = _TestAuth();
+    addTearDown(auth.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AuthProvider>.value(
+        value: auth,
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                  onPressed: () => showProfileOptions(context, auth.currentUser!),
+                child: const Text('Edit profile'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    for (final title in ['Display name', 'Profile description']) {
+      await tester.tap(find.text('Edit profile'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsOneWidget);
+      final field = find.byType(TextField);
+      final name = title == 'Display name';
+      expect(tester.widget<TextField>(field).maxLines, name ? 1 : 5);
+      await tester.enterText(field, name ? ' Taylor ' : ' Team lead ');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save changes'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(auth.savedName, name ? 'Taylor' : null);
+      expect(auth.savedHeadline, name ? null : 'Team lead');
+      expect(auth.savedChips, isNull);
+    }
   });
 
   test('each mode persists and is restored by a fresh provider', () async {
@@ -127,7 +168,8 @@ void main() {
     await tester.tap(find.text('Light'));
     await tester.pumpAndSettle();
     expect(Theme.of(tester.element(appearance)).brightness, Brightness.light);
-    await tester.tap(find.text('System'));
+    await _scrollTo(tester, find.text('System'));
+    await tester.tap(find.text('System').hitTestable());
     await tester.pumpAndSettle();
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
@@ -365,9 +407,8 @@ void main() {
         create: (_) => ProfileProvider(),
         child: MaterialApp(
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: const TextScaler.linear(2)),
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(2)),
             child: child!,
           ),
           home: Scaffold(
@@ -493,19 +534,14 @@ void main() {
 }
 
 Future<void> _scrollTo(WidgetTester tester, Finder target) async {
-  final viewport = tester.getRect(find.byType(ListView).first);
-  for (var i = 0; i < 15 && target.hitTestable().evaluate().isEmpty; i++) {
-    await tester.dragFrom(
-      Offset(viewport.center.dx, viewport.bottom - 110),
-      const Offset(0, -200),
-    );
-    await tester.pumpAndSettle();
-  }
+  await Scrollable.ensureVisible(tester.element(target), alignment: .45);
+  await tester.pumpAndSettle();
   expect(target.hitTestable(), findsOneWidget);
 }
 
 class _TestAuth extends AuthProvider {
   int signOutCalls = 0;
+  String? savedName;
   String? savedHeadline;
   List<String>? savedChips;
 
@@ -530,6 +566,7 @@ class _TestAuth extends AuthProvider {
     String? headline,
     List<String>? chips,
   }) async {
+    savedName = name;
     savedHeadline = headline;
     savedChips = chips;
   }

@@ -4,6 +4,8 @@ import 'package:attendance/widgets/user-profile/profile_section_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'profile_press.dart';
+
 /// A flush settings row: leading icon, wrapping title, optional badge and a
 /// trailing chevron. Lives inside a [ProfileSectionCard], which supplies the
 /// surface and separators.
@@ -89,13 +91,7 @@ class ProfileMenuItem extends StatelessWidget {
     return MergeSemantics(
       child: Semantics(
         button: true,
-        child: InkWell(
-          onTap: () {
-            HapticFeedback.selectionClick();
-            tap();
-          },
-          child: row,
-        ),
+        child: ProfilePress(onTap: tap, child: row),
       ),
     );
   }

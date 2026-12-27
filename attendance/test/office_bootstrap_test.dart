@@ -118,6 +118,16 @@ void main() {
       expect(prefs.getString('last_seen_release'), '1.1.6');
       await launch('1.1.6', '8046');
       expect(find.byType(BottomSheet), findsNothing);
+      await launch('1.1.7', '8047');
+      expect(sheetText('Version 1.1.7 (Build 8047)'), findsOneWidget);
+      expect(prefs.getString('last_seen_release'), '1.1.7');
+      await launch('1.1.7', '8047');
+      expect(find.byType(BottomSheet), findsNothing);
+      await launch('1.1.8', '8048');
+      expect(sheetText('Version 1.1.8 (Build 8048)'), findsOneWidget);
+      expect(prefs.getString('last_seen_release'), '1.1.8');
+      await launch('1.1.8', '8048');
+      expect(find.byType(BottomSheet), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     },

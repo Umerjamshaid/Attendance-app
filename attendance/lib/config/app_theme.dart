@@ -9,12 +9,24 @@ enum AppPalette {
   olive('Olive & Gold'),
   tide('Tide', Color(0xFF006D73)),
   iris('Iris', Color(0xFF7155A2)),
-  graphite('Graphite', Color(0xFF53605F));
+  graphite('Graphite', Color(0xFF53605F)),
+  // Matched light/dark surfaces inspired by Buzz's editor theme pairs.
+  github('GitHub', Color(0xFF0969DA), 0xFFFFFFFF, 0xFF24292E),
+  rosePine('Rose Pine', Color(0xFFB4637A), 0xFFFFFAF3, 0xFF191724),
+  catppuccin('Catppuccin', Color(0xFF8839EF), 0xFFEFF1F5, 0xFF1E1E2E),
+  nord('Nord', Color(0xFF477788), 0xFFECEFF4, 0xFF2E3440);
 
-  const AppPalette(this.label, [this.seed]);
+  const AppPalette(
+    this.label, [
+    this.seed,
+    this.lightSurface,
+    this.darkSurface,
+  ]);
 
   final String label;
   final Color? seed;
+  final int? lightSurface;
+  final int? darkSurface;
 }
 
 class AppTheme {
@@ -32,16 +44,17 @@ class AppTheme {
 
   static final theme = _build(buzzLightScheme);
   static final darkTheme = _build(buzzDarkScheme);
-  static final _themes = {
-    for (final palette in AppPalette.values)
-      if (palette.seed != null)
-        for (final brightness in Brightness.values)
-          (palette, brightness): _build(_scheme(palette, brightness)),
-  };
+  static final _themes = <(AppPalette, Brightness), ThemeData>{};
 
-  static ThemeData forPalette(AppPalette palette, Brightness brightness) =>
-      _themes[(palette, brightness)] ??
-      (brightness == Brightness.dark ? darkTheme : theme);
+  static ThemeData forPalette(AppPalette palette, Brightness brightness) {
+    if (palette.seed == null) {
+      return brightness == Brightness.dark ? darkTheme : theme;
+    }
+    return _themes.putIfAbsent((
+      palette,
+      brightness,
+    ), () => _build(_scheme(palette, brightness)));
+  }
 
   static ColorScheme _scheme(AppPalette palette, Brightness brightness) {
     final colors = ColorScheme.fromSeed(
@@ -52,6 +65,31 @@ class AppTheme {
           : DynamicSchemeVariant.tonalSpot,
       surfaceTint: Colors.transparent,
     );
+    final dark = brightness == Brightness.dark;
+    final base = dark ? palette.darkSurface : palette.lightSurface;
+    if (base != null) {
+      final surface = Color(base);
+      Color layer(double amount) => dark
+          ? Color.lerp(surface, Colors.white, amount)!
+          : Color.lerp(
+              Color.lerp(surface, Colors.white, .55),
+              colors.primary,
+              amount * .65,
+            )!;
+      return colors.copyWith(
+        surface: surface,
+        surfaceDim: dark ? surface : layer(.09),
+        surfaceBright: dark ? layer(.11) : Colors.white,
+        surfaceContainerLowest: dark
+            ? Color.lerp(surface, Colors.black, .15)
+            : Colors.white,
+        surfaceContainerLow: layer(.018),
+        surfaceContainer: layer(.035),
+        surfaceContainerHigh: layer(.05),
+        surfaceContainerHighest: layer(.065),
+        outlineVariant: Color.lerp(surface, colors.onSurface, .26),
+      );
+    }
     if (brightness == Brightness.light) {
       return colors.copyWith(
         surfaceContainerHighest: Color.alphaBlend(

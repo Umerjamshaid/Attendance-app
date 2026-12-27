@@ -13,7 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../screens/profile/account_edit_screen.dart';
+import '../../screens/profile/profile_editors.dart';
 import '../../services/company_backend.dart';
 import '../../services/network_status.dart';
 import 'banner_actions.dart';
@@ -23,7 +23,7 @@ import 'banner_color_sheet.dart';
 /// the attendance history.
 enum TodayStatus { loading, present, notCheckedIn, unknown }
 
-/// Centered profile header: rounded cover banner, overlapping avatar, name,
+/// Profile header: rounded cover banner, overlapping avatar, name,
 /// handle, today's status pill, headline, info chips and an edit action.
 class ProfileHeader extends StatelessWidget {
   const ProfileHeader({
@@ -36,7 +36,7 @@ class ProfileHeader extends StatelessWidget {
   final TodayStatus todayStatus;
 
   static const double _bannerHeight = 112;
-  static const double _avatarSize = 104;
+  static const double _avatarSize = 86;
   static const double _ring = 4;
   static const double _avatarOuter = _avatarSize + _ring * 2;
 
@@ -107,16 +107,7 @@ class ProfileHeader extends StatelessWidget {
       return;
     }
     if (auth.isPublicBuild) {
-      await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => AccountEditScreen(
-            title: 'Display name',
-            label: 'Display name',
-            initialValue: employee.name,
-            onSave: (value) => auth.updateProfile(name: value),
-          ),
-        ),
-      );
+      await showProfileOptions(context, employee);
       return;
     }
     final saved = await showModalBottomSheet<bool>(
@@ -174,6 +165,7 @@ class ProfileHeader extends StatelessWidget {
         .toList();
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(
@@ -183,7 +175,7 @@ class ProfileHeader extends StatelessWidget {
             0,
           ),
           child: SizedBox(
-            height: _bannerHeight + _avatarOuter / 2,
+            height: _bannerHeight + _avatarOuter / 2 + 10,
             child: Stack(
               clipBehavior: Clip.none,
               children: [
@@ -205,9 +197,8 @@ class ProfileHeader extends StatelessWidget {
                         profile.setBannerColor(employee.id, color),
                   ),
                 ),
-                Positioned(
-                  left: 0,
-                  right: 0,
+                PositionedDirectional(
+                  start: 12,
                   top: _bannerHeight - _avatarOuter / 2,
                   child: Center(
                     child: _Avatar(
@@ -220,11 +211,48 @@ class ProfileHeader extends StatelessWidget {
                       ring: _ring,
                       onTap: offline
                           ? null
-                          : () => _changeImage(
-                              context,
-                              (p) => p.pickPfp(employee.id),
-                            ),
+                          : () => showProfilePhoto(context, employee),
                     ),
+                  ),
+                ),
+                PositionedDirectional(
+                  end: 0,
+                  start: 12 + _avatarOuter + 8,
+                  bottom: 0,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: MediaQuery.textScalerOf(context).scale(14) > 19
+                        ? IconButton.filledTonal(
+                            tooltip: 'Edit profile',
+                            onPressed: offline
+                                ? null
+                                : () => _openEditSheet(context),
+                            icon: const Icon(AppIcons.edit),
+                          )
+                        : FilledButton.tonalIcon(
+                            onPressed: offline
+                                ? null
+                                : () => _openEditSheet(context),
+                            icon: const Icon(AppIcons.edit, size: 20),
+                            label: const Text('Edit profile'),
+                            style: FilledButton.styleFrom(
+                              backgroundColor:
+                                  context.colors.secondaryContainer,
+                              foregroundColor:
+                                  context.colors.onSecondaryContainer,
+                              elevation: 0,
+                              minimumSize: const Size(0, 48),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              shape: const StadiumBorder(),
+                              textStyle: const TextStyle(
+                                fontFamily: ProfileUi.fontFamily,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
                   ),
                 ),
               ],
@@ -233,14 +261,17 @@ class ProfileHeader extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: ProfileUi.gutter),
+          padding: const EdgeInsets.symmetric(
+            horizontal: ProfileUi.gutter + 12,
+          ),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Semantics(
                 header: true,
                 child: Text(
                   name.isEmpty ? 'Your profile' : name,
-                  textAlign: TextAlign.center,
+                  textAlign: TextAlign.start,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -256,7 +287,7 @@ class ProfileHeader extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   '@$handle',
-                  textAlign: TextAlign.center,
+                  textAlign: TextAlign.start,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: ProfileUi.small(context),
@@ -266,7 +297,7 @@ class ProfileHeader extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   department,
-                  textAlign: TextAlign.center,
+                  textAlign: TextAlign.start,
                   style: ProfileUi.small(context),
                 ),
               ],
@@ -287,7 +318,7 @@ class ProfileHeader extends StatelessWidget {
                 const SizedBox(height: 12),
                 Text(
                   headline,
-                  textAlign: TextAlign.center,
+                  textAlign: TextAlign.start,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: ProfileUi.small(
@@ -306,25 +337,6 @@ class ProfileHeader extends StatelessWidget {
                   ),
                 ),
               ],
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: offline ? null : () => _openEditSheet(context),
-                icon: const Icon(AppIcons.edit, size: 20),
-                label: const Text('Edit profile'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: context.colors.surfaceContainerLow,
-                  foregroundColor: context.colors.onSurface,
-                  elevation: 0,
-                  minimumSize: const Size(0, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  shape: const StadiumBorder(),
-                  textStyle: const TextStyle(
-                    fontFamily: ProfileUi.fontFamily,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
               const SizedBox(height: 8),
             ],
           ),
@@ -342,7 +354,7 @@ class _ProfileChipGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) => Wrap(
-      alignment: WrapAlignment.center,
+      alignment: WrapAlignment.start,
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 8,
       runSpacing: 8,
@@ -958,7 +970,7 @@ class _InfoChip extends StatelessWidget {
           Flexible(
             child: Text(
               label,
-              textAlign: TextAlign.center,
+              textAlign: TextAlign.start,
               style: TextStyle(
                 fontFamily: ProfileUi.fontFamily,
                 fontSize: 12.5,

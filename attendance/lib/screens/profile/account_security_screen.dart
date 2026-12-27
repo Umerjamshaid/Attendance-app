@@ -1,6 +1,9 @@
+import 'profile_route.dart';
+
 import 'package:attendance/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../providers/auth_provider.dart';
 import 'account_edit_screen.dart';
 import 'settings_layout.dart';
@@ -23,7 +26,7 @@ class AccountSecurityScreen extends StatelessWidget {
                   ? null
                   : () async {
                       final saved = await Navigator.of(context).push<bool>(
-                        MaterialPageRoute(
+                        ProfileRoute(
                           builder: (_) => AccountEditScreen(
                             title: 'Change email',
                             label: 'Email',
@@ -49,7 +52,7 @@ class AccountSecurityScreen extends StatelessWidget {
               onTap: auth.isPreview
                   ? null
                   : () => Navigator.of(context).push(
-                      MaterialPageRoute(
+                      ProfileRoute(
                         builder: (_) => AccountEditScreen(
                           title: 'Change password',
                           label: 'New password',

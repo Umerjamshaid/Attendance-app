@@ -1,3 +1,5 @@
+import 'profile_route.dart';
+
 import 'package:attendance/config/ui_tokens.dart';
 import 'package:attendance/config/app_icons.dart';
 import 'package:attendance/config/app_theme.dart';
@@ -5,6 +7,7 @@ import 'package:attendance/models/employees_model.dart';
 import 'package:attendance/providers/attendance_history_provider.dart';
 import 'package:attendance/providers/auth_provider.dart';
 import 'package:attendance/providers/profile_provider.dart';
+import 'package:attendance/providers/theme_provider.dart';
 import 'package:attendance/screens/profile/appearance_screen.dart';
 import 'package:attendance/screens/profile/privacy_screen.dart';
 import 'package:attendance/screens/profile/profile_details_screen.dart';
@@ -38,7 +41,6 @@ class _ProfileScreenState extends State<ProfileScreen>
   static const double _nameInTitleOffset = 150;
   static const int _sectionCount = 5;
 
-  bool _notificationsEnabled = true;
   bool _signingOut = false;
 
   // Scroll-driven app bar state. Only the title and divider rebuild.
@@ -126,6 +128,7 @@ class _ProfileScreenState extends State<ProfileScreen>
   Widget _buildContent(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final historyProvider = context.watch<AttendanceHistoryProvider>();
+    final palette = context.select((ThemeProvider? theme) => theme?.palette);
     final Employee? user = auth.currentUser;
 
     if (user == null) {
@@ -145,6 +148,47 @@ class _ProfileScreenState extends State<ProfileScreen>
         employee: updatedUser,
         todayStatus: _statusFor(historyProvider),
       ),
+      ProfileSectionCard(
+        children: [
+          ProfileMenuItem(
+            icon: AppIcons.idBadge2,
+            title: 'Profile details',
+            onTap:
+                auth.isPreview ||
+                    context.watch<NetworkStatus?>()?.offline == true
+                ? null
+                : () => ProfileDetailsScreen.open(context, user),
+          ),
+          ProfileMenuItem(
+            icon: AppIcons.moon,
+            title: 'Appearance',
+            trailing: palette == null
+                ? null
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircleAvatar(
+                        radius: 8,
+                        backgroundColor: context.colors.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      if (MediaQuery.textScalerOf(context).scale(14) <= 17)
+                        Text(palette.label, style: ProfileUi.small(context)),
+                      const SizedBox(width: 6),
+                      const Icon(AppIcons.chevronRight, size: 20),
+                    ],
+                  ),
+            onTap: () => Navigator.of(context).push<void>(
+              ProfileRoute(builder: (_) => const AppearanceScreen()),
+            ),
+          ),
+          ProfileMenuItem(
+            icon: AppIcons.settings,
+            title: 'Settings',
+            onTap: () => _openSettings(context),
+          ),
+        ],
+      ),
       if (auth.isPublicBuild)
         Theme(
           data: Theme.of(context).copyWith(
@@ -159,38 +203,6 @@ class _ProfileScreenState extends State<ProfileScreen>
         )
       else
         AttendanceStatsCard(employee: updatedUser, isLoading: historyLoading),
-      ProfileSectionCard(
-        label: 'Preferences',
-        children: [
-          if (!auth.isPublicBuild)
-            ProfileSwitchItem(
-              icon: AppIcons.bellRinging,
-              title: 'Push notifications',
-              value: _notificationsEnabled,
-              onChanged: (value) =>
-                  setState(() => _notificationsEnabled = value),
-            ),
-          ProfileMenuItem(
-            icon: AppIcons.idBadge2,
-            title: 'Profile details',
-            onTap:
-                auth.isPreview ||
-                    context.watch<NetworkStatus?>()?.offline == true
-                ? null
-                : () => ProfileDetailsScreen.open(context, user),
-          ),
-          ProfileMenuItem(
-            icon: AppIcons.moon,
-            title: 'Appearance',
-            onTap: () => Navigator.of(context).push<void>(
-              MaterialPageRoute(builder: (_) => const AppearanceScreen()),
-            ),
-          ),
-          // Placeholder row kept from the previous screen; it has no action.
-          if (!auth.isPublicBuild)
-            const ProfileMenuItem(icon: AppIcons.language, title: 'Language'),
-        ],
-      ),
       ProfileSectionCard(
         label: 'Support',
         children: [
@@ -207,13 +219,12 @@ class _ProfileScreenState extends State<ProfileScreen>
           ProfileMenuItem(
             icon: AppIcons.shield,
             title: 'Privacy',
-            // badge: 'Verified',
-            badgeColor: context.attendancePresent,
-            onTap: () => Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => const PrivacyScreen())),
+            onTap: () =>
+                Navigator.of(context)
+                    .push(ProfileRoute(builder: (_) => const PrivacyScreen())),
           ),
           ProfileMenuItem(
-            icon: AppIcons.settings,
+            icon: AppIcons.adjustments,
             title: 'App permissions',
             onTap: openAppSettings,
           ),
@@ -231,47 +242,63 @@ class _ProfileScreenState extends State<ProfileScreen>
       ),
     ];
 
-    return Scaffold(
-      body: CustomScrollView(
-        controller: _scroll,
-        slivers: [
-          _buildSliverAppBar(context, updatedUser.name),
-          SliverToBoxAdapter(
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: _contentMaxWidth),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (var i = 0; i < sections.length; i++)
-                      _Reveal(animation: _reveals[i], child: sections[i]),
-                    SafeArea(
-                      top: false,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          ProfileUi.gutter,
-                          28,
-                          ProfileUi.gutter,
-                          24,
-                        ),
-                        child: AppIdentityFooter(
-                          onCreditTap: () => showMakerCredit(context),
-                        ),
-                      ),
+    return PrimaryScrollController(
+      controller: _scroll,
+      child: Scaffold(
+        body: Scrollbar(
+          controller: _scroll,
+          child: CustomScrollView(
+            controller: _scroll,
+            slivers: [
+              _buildSliverAppBar(context, updatedUser.name),
+              SliverToBoxAdapter(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: _contentMaxWidth,
                     ),
-                  ],
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < sections.length; i++)
+                          _Reveal(animation: _reveals[i], child: sections[i]),
+                        SafeArea(
+                          top: false,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              ProfileUi.gutter,
+                              28,
+                              ProfileUi.gutter,
+                              24,
+                            ),
+                            child: AppIdentityFooter(
+                              onCreditTap: () => showMakerCredit(context),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
+    );
+  }
+
+  void _openSettings(BuildContext context) {
+    Navigator.push(
+      context,
+      ProfileRoute(builder: (_) => const SettingsScreen()),
     );
   }
 
   Widget _buildSliverAppBar(BuildContext context, String name) {
     final displayName = name.trim();
+    final still = MediaQuery.disableAnimationsOf(context);
     return SliverAppBar(
       pinned: true,
       automaticallyImplyLeading: false,
@@ -284,7 +311,16 @@ class _ProfileScreenState extends State<ProfileScreen>
         builder: (_, nameInTitle, _) {
           final showName = nameInTitle && displayName.isNotEmpty;
           return AnimatedSwitcher(
-            duration: const Duration(milliseconds: 180),
+            duration: still ? Duration.zero : const Duration(milliseconds: 260),
+            transitionBuilder: (child, progress) => FadeTransition(
+              opacity: progress,
+              child: SlideTransition(
+                position: Tween(begin: const Offset(0, .2), end: Offset.zero)
+                    .chain(CurveTween(curve: Curves.easeOutCubic))
+                    .animate(progress),
+                child: child,
+              ),
+            ),
             child: Text(
               showName ? displayName : 'Profile',
               key: ValueKey(showName),
@@ -302,10 +338,7 @@ class _ProfileScreenState extends State<ProfileScreen>
           color: context.colors.onSurface,
           onPressed: () {
             HapticFeedback.lightImpact();
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const SettingsScreen()),
-            );
+            _openSettings(context);
           },
         ),
         const SizedBox(width: 4),
@@ -316,7 +349,7 @@ class _ProfileScreenState extends State<ProfileScreen>
           valueListenable: _scrolled,
           builder: (_, scrolled, _) => AnimatedOpacity(
             opacity: scrolled ? 1 : 0,
-            duration: const Duration(milliseconds: 150),
+            duration: still ? Duration.zero : const Duration(milliseconds: 150),
             child: Divider(
               height: 1,
               thickness: 1,

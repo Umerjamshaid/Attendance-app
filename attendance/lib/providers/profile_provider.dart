@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
+
 import '../services/banner_color_image.dart';
 import '../services/company_backend.dart';
 import '../services/profile_media.dart';
@@ -75,31 +77,51 @@ class ProfileProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> pickPfp(String userId) async {
+  Future<XFile?> chooseAvatar(ImageSource source) async {
     if (backend?.isPreview ?? false) {
       throw const CompanyException(
         'Profile editing is unavailable in the preview.',
       );
     }
-    final XFile? image = await _picker.pickImage(
-      source: ImageSource.gallery,
-      // Resizing/re-encoding can flatten animated profile images.
+    return _picker.pickImage(
+      source: source,
       requestFullMetadata: false,
+      // Do not transcode gallery GIFs or animated WebP images.
+      maxWidth: source == ImageSource.camera ? 1600 : null,
+      imageQuality: source == ImageSource.camera ? 90 : null,
     );
-    if (image != null) {
-      if (backend != null) {
-        final bytes = await image.readAsBytes();
-        ProfileImageFormat.fromBytes(bytes);
-        await backend!.saveMedia('avatar', bytes);
-        await loadProfileData(userId, force: true);
-        return;
-      }
-      _retireProfileLoad();
-      _pfpPath = image.path;
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('${userId}_pfp', _pfpPath!);
-      notifyListeners();
+  }
+
+  Future<void> pickPfp(String userId) async {
+    final image = await chooseAvatar(ImageSource.gallery);
+    if (image != null) await saveAvatar(userId, image);
+  }
+
+  Future<void> saveAvatar(String userId, XFile image, {Uint8List? crop}) async {
+    if (_disposed || (backend?.isPreview ?? false)) {
+      throw const CompanyException('Profile editing is unavailable.');
     }
+    if (backend != null) {
+      final bytes = crop ?? await image.readAsBytes();
+      ProfileImageFormat.fromBytes(bytes);
+      if (_disposed) return;
+      await backend!.saveMedia('avatar', bytes);
+      if (!_disposed) await loadProfileData(userId, force: true);
+      return;
+    }
+    var path = image.path;
+    if (crop != null) {
+      final dir = await getApplicationDocumentsDirectory();
+      path = '${dir.path}/avatar-${const Uuid().v4()}.png';
+      await File(path).writeAsBytes(crop);
+    }
+    final prefs = await SharedPreferences.getInstance();
+    if (_disposed) return;
+    await prefs.setString('${userId}_pfp', path);
+    if (_disposed) return;
+    _retireProfileLoad();
+    _pfpPath = path;
+    notifyListeners();
   }
 
   Future<void> pickBanner(String userId) async {

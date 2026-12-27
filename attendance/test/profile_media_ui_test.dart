@@ -1,11 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:attendance/config/app_icons.dart';
 import 'package:attendance/config/app_theme.dart';
 import 'package:attendance/config/ui_tokens.dart';
 import 'package:attendance/models/employees_model.dart';
 import 'package:attendance/providers/profile_provider.dart';
+import 'package:attendance/providers/auth_provider.dart';
+import 'package:attendance/screens/profile/profile_editors.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:attendance/services/company_backend.dart';
 import 'package:attendance/services/profile_image_cache.dart';
 import 'package:attendance/widgets/profile_image.dart';
@@ -267,8 +271,11 @@ void main() {
       final profile = _Profile();
       addTearDown(profile.dispose);
       await tester.pumpWidget(
-        ChangeNotifierProvider<ProfileProvider>.value(
-          value: profile,
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<ProfileProvider>.value(value: profile),
+            ChangeNotifierProvider<AuthProvider>(create: (_) => _PhotoAuth()),
+          ],
           child: MaterialApp(
             theme: brightness == Brightness.dark
                 ? AppTheme.darkTheme
@@ -321,9 +328,75 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.tap(find.byIcon(AppIcons.cameraPlus));
       await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(find.text('Camera'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Save photo'),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.ensureVisible(find.text('Gallery'));
+      await tester.tap(find.text('Gallery'));
+      await tester.pumpAndSettle();
       expect(find.text('Choose an image no larger than 5 MB.'), findsOneWidget);
     });
   }
+
+  testWidgets(
+    'photo drafts can be discarded and only Save uploads a cropped image',
+    (tester) async {
+      final auth = _PhotoAuth();
+      final profile = _DraftProfile();
+      addTearDown(auth.dispose);
+      addTearDown(profile.dispose);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AuthProvider>.value(value: auth),
+            ChangeNotifierProvider<ProfileProvider>.value(value: profile),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => showProfilePhoto(context, auth.currentUser!),
+                  child: const Text('Edit'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      for (final source in ['Gallery', 'Camera']) {
+        await tester.tap(find.text('Edit'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(source));
+        await _pumpUntil(
+          tester,
+          () => find.text('Reset crop').evaluate().isNotEmpty,
+        );
+        await tester.pumpAndSettle();
+        expect(
+          profile.source,
+          source == 'Camera' ? ImageSource.camera : ImageSource.gallery,
+        );
+        expect(profile.uploads, 0);
+        if (source == 'Gallery') {
+          await tester.tap(find.byType(CloseButton));
+        } else {
+          await tester.tap(find.text('Save photo'));
+          await _pumpUntil(tester, () => profile.uploads == 1);
+        }
+        await tester.pumpAndSettle();
+        expect(find.byType(BottomSheet), findsNothing);
+      }
+      expect(profile.uploads, 1);
+      expect(profile.bytes!.take(4), [137, 80, 78, 71]);
+    },
+  );
 
   testWidgets('profile shares the app text face', (tester) async {
     await tester.pumpWidget(
@@ -375,6 +448,36 @@ void main() {
   });
 }
 
+class _DraftProfile extends ProfileProvider {
+  ImageSource? source;
+  int uploads = 0;
+  Uint8List? bytes;
+
+  @override
+  Future<XFile?> chooseAvatar(ImageSource source) async {
+    this.source = source;
+    return XFile('assets/logos/attendance-symbol.png');
+  }
+
+  @override
+  Future<void> saveAvatar(String userId, XFile image, {Uint8List? crop}) async {
+    uploads++;
+    bytes = crop;
+  }
+}
+
+class _PhotoAuth extends AuthProvider {
+  @override
+  final currentUser = Employee(
+    id: 'EMP001',
+    name: 'Sample Employee',
+    email: 'sample@example.invalid',
+    department: 'Engineering',
+    role: 'employee',
+    time: '',
+  );
+}
+
 class _Profile extends ProfileProvider {
   _Profile({super.imageViewer});
   String? _banner = 'missing-test-banner.png';
@@ -401,7 +504,7 @@ class _Profile extends ProfileProvider {
   String? get bannerPath => _banner;
 
   @override
-  Future<void> pickPfp(String userId) async =>
+  Future<XFile?> chooseAvatar(ImageSource source) async =>
       throw const CompanyException('Choose an image no larger than 5 MB.');
 }
 

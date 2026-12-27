@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+## 1.1.8 - 2026-12-28
+
+### Highlights
+
+Take a profile photo or choose one from your gallery. Preview and crop it before saving. Your display name and description now open in separate sheets.
+
+### Details
+
+- Pinch and drag to frame a still photo, or reset the crop. Animated photos keep their original frames.
+- Profile and Settings pages slide up on open and respect reduced motion.
+- Try the new paired palettes under Appearance. Your cover banner and tags are still yours to edit.
+
+## 1.1.7 - 2026-12-27
+
+### Highlights
+
+Edit your profile beside your banner and open Settings without scrolling past your stats. Try GitHub, Rose Pine, Catppuccin or Nord in Appearance.
+
+### Details
+
+- Each new palette has light and dark versions and a check-in preview.
+- Profile rows respond to touch and respect reduced motion.
+- History keeps day filters in sync. Check-in and What's New work with reduced motion.
+
 ## 1.1.6 - 2026-12-26
 
 ### Highlights
