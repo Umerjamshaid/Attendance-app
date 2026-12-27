@@ -31,10 +31,15 @@ void main() {
 
   test('bundled highlights match only the installed version', () async {
     final service = ReleaseNotesService();
-    final notes = await service.bundledHighlights('1.1.2');
-    expect(notes, contains('History calendar'));
-    expect(notes, contains('Afterglow'));
+    final notes = await service.bundledHighlights('1.1.3');
+    expect(notes, contains('History refresh'));
+    expect(notes, contains('Attendance rhythm'));
     expect(notes, isNot(contains('### Details')));
+    final current = await service.bundledHighlights('1.1.4');
+    expect(current, contains('Check-in progress'));
+    expect(current, contains('Admin alerts'));
+    expect(current, isNot(contains('History refresh')));
+    expect(current, isNot(contains('### Details')));
     expect(await service.bundledHighlights('1.1.20'), isNull);
   });
 

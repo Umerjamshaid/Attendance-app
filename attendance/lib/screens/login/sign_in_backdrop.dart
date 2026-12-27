@@ -4,13 +4,33 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:video_player/video_player.dart';
+import 'package:rive/rive.dart' as rive;
 
 const _poster = Image(
   key: ValueKey('sign-in-afterglow'),
   image: AssetImage('assets/rive/afterglow-still.webp'),
   fit: BoxFit.fill,
 );
+
+class AfterglowArt extends StatelessWidget {
+  const AfterglowArt({super.key, this.play = true});
+  final bool play;
+
+  @override
+  Widget build(BuildContext context) {
+    if (kIsWeb ||
+        !(Platform.isAndroid || Platform.isIOS) ||
+        MediaQuery.disableAnimationsOf(context)) {
+      return _poster;
+    }
+    return _AfterglowLoop(
+      visible:
+          play &&
+          TickerMode.valuesOf(context).enabled &&
+          ModalRoute.isCurrentOf(context) != false,
+    );
+  }
+}
 
 class SignInBackdrop extends StatelessWidget {
   const SignInBackdrop({
@@ -24,8 +44,6 @@ class SignInBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final mobile = !kIsWeb && (Platform.isAndroid || Platform.isIOS);
-    final showMotion = mobile && !MediaQuery.disableAnimationsOf(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(
         statusBarColor: Colors.transparent,
@@ -37,14 +55,22 @@ class SignInBackdrop extends StatelessWidget {
         children: [
           IgnorePointer(
             child: ExcludeSemantics(
-              child: RepaintBoundary(
-                child: showMotion
-                    ? _AfterglowLoop(
-                        visible:
-                            TickerMode.valuesOf(context).enabled &&
-                            ModalRoute.isCurrentOf(context) != false,
-                      )
-                    : _poster,
+              child: RepaintBoundary(child: const AfterglowArt()),
+            ),
+          ),
+          const IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0x00111710),
+                    Color(0xc0111710),
+                    Color(0xff111710),
+                  ],
+                  stops: [0.13, 0.39, 0.95],
+                ),
               ),
             ),
           ),
@@ -60,11 +86,21 @@ class SignInBackdrop extends StatelessWidget {
   }
 }
 
-// Afterglow uses GPU Canvas, which the stable Rive Flutter runtime cannot
-// render. Play the local export on mobile without two animated layers.
+// The script drives its GPU canvas even when the timeline has settled.
+final class _AfterglowController extends rive.RiveWidgetController {
+  _AfterglowController(super.file)
+    : super(artboardSelector: const rive.ArtboardNamed('Afterglow'));
+
+  @override
+  bool advance(double elapsedSeconds) {
+    if (!active) return false;
+    super.advance(elapsedSeconds.clamp(0.0, 0.05) * 1.75);
+    return true;
+  }
+}
+
 class _AfterglowLoop extends StatefulWidget {
   const _AfterglowLoop({required this.visible});
-
   final bool visible;
 
   @override
@@ -72,104 +108,75 @@ class _AfterglowLoop extends StatefulWidget {
 }
 
 class _AfterglowLoopState extends State<_AfterglowLoop> {
-  VideoPlayerController? _player;
+  _AfterglowController? _controller;
   late final AppLifecycleListener _lifecycle;
-  bool _ready = false;
-  bool _showFrame = false;
 
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(
-      onStateChange: (_) {
-        unawaited(_syncPlayback());
-      },
-    );
+    _lifecycle = AppLifecycleListener(onStateChange: (_) => _syncPlayback());
     unawaited(_open());
   }
 
   Future<void> _open() async {
-    final player = _player = VideoPlayerController.asset(
-      'assets/rive/afterglow-loop.mp4',
-      videoPlayerOptions: VideoPlayerOptions(
-        mixWithOthers: true,
-        // This widget already controls both lifecycle and route visibility.
-        allowBackgroundPlayback: true,
-      ),
-    )..addListener(_onVideoChanged);
+    rive.File? file;
     try {
-      await player.initialize();
-      if (!mounted || _player != player) return;
-      await player.setLooping(true);
-      if (!mounted || _player != player) return;
-      _ready = true;
-      await _syncPlayback();
-    } catch (_) {
-      if (mounted && _player == player) _failed();
+      final result = await rive.RiveNative.init();
+      if (!mounted || result is! rive.RiveNativeReady) return;
+      file = await rive.File.asset(
+        'assets/rive/afterglow.riv',
+        riveFactory: rive.Factory.rive,
+      );
+      if (!mounted || file == null) return;
+      final controller = _AfterglowController(file);
+      setState(() => _controller = controller);
+      _syncPlayback();
+    } catch (error) {
+      if (kDebugMode) debugPrint('Afterglow unavailable: $error');
+    } finally {
+      if (_controller == null) file?.dispose();
     }
   }
 
-  Future<void> _syncPlayback() async {
-    final player = _player;
-    if (!_ready || player == null) return;
-    final shouldPlay =
+  void _syncPlayback() {
+    final controller = _controller;
+    if (controller == null) return;
+    final active =
         widget.visible &&
         _lifecycle.binding.lifecycleState == AppLifecycleState.resumed;
-    try {
-      if (shouldPlay == player.value.isPlaying) return;
-      if (shouldPlay) {
-        await player.play();
-      } else {
-        await player.pause();
-      }
-    } catch (_) {
-      if (mounted && _player == player) _failed();
-    }
-  }
-
-  void _onVideoChanged() {
-    final value = _player!.value;
-    if (value.hasError) {
-      _failed();
-    } else if (!_showFrame && value.position > Duration.zero) {
-      setState(() => _showFrame = true);
-    }
-  }
-
-  void _failed() {
-    final player = _player!;
-    player.removeListener(_onVideoChanged);
-    setState(() => _player = null);
-    unawaited(player.dispose());
+    if (active != controller.active) controller.active = active;
   }
 
   @override
-  void didUpdateWidget(covariant _AfterglowLoop oldWidget) {
+  void didUpdateWidget(_AfterglowLoop oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.visible != widget.visible) unawaited(_syncPlayback());
+    if (widget.visible != oldWidget.visible) _syncPlayback();
   }
 
   @override
   void dispose() {
     _lifecycle.dispose();
-    final player = _player;
-    if (player != null) {
-      player.removeListener(_onVideoChanged);
-      unawaited(player.dispose());
-    }
+    _controller?.dispose();
+    _controller?.file.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final player = _player;
-    if (!_showFrame || player == null) return _poster;
-    return FittedBox(
-      fit: BoxFit.fill,
-      child: SizedBox.fromSize(
-        size: player.value.size,
-        child: VideoPlayer(player),
-      ),
+    final controller = _controller;
+    if (controller == null) return _poster;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _poster,
+        rive.RiveWidget(
+          controller: controller,
+          fit: rive.Fit.fill,
+          keyboardFocus: false,
+          renderResolution: const rive.RenderResolution.display(),
+          drawOptimization: rive.DrawOptimization.alwaysDraw,
+        ),
+      ],
     );
   }
 }

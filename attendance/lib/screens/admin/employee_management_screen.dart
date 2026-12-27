@@ -15,6 +15,8 @@ import '../../providers/office_provider.dart';
 import '../../services/company_backend.dart';
 import '../../services/invite_email_activity.dart';
 import '../../widgets/admin/invite_email_meter.dart';
+import '../../widgets/office/office_role_sheet.dart';
+import '../../widgets/office/roster_photos.dart';
 import '../office/office_plan_limit_sheet.dart';
 import '../office/office_roles_screen.dart';
 import '../profile/settings_layout.dart';
@@ -39,9 +41,10 @@ class EmployeeManagementScreen extends StatefulWidget {
       _EmployeeManagementScreenState();
 }
 
-class _EmployeeManagementScreenState extends State<EmployeeManagementScreen> {
+class _EmployeeManagementScreenState extends State<EmployeeManagementScreen>
+    with RosterPhotos<EmployeeManagementScreen> {
   late final CompanyBackend _backend = context.read<AuthProvider>().backend!;
-  late Future<List<Employee>> _employees = _backend.employees();
+  late Future<List<Employee>> _employees = loadRoster(_backend);
   final _search = TextEditingController();
   bool _busy = false;
   bool _searching = false;
@@ -54,7 +57,7 @@ class _EmployeeManagementScreenState extends State<EmployeeManagementScreen> {
   }
 
   Future<void> _reload() async {
-    final request = _backend.employees();
+    final request = loadRoster(_backend);
     setState(() {
       _employees = request;
     });
@@ -92,7 +95,7 @@ class _EmployeeManagementScreenState extends State<EmployeeManagementScreen> {
           employee.email,
           _employeeSubtitle(employee),
         ].where((part) => part.isNotEmpty).join('\n'),
-        leading: _RosterAvatar(employee),
+        leading: OfficeRoleAvatar(employee: employee),
         actions: [
           if (!canChange)
             TextButton(
@@ -156,7 +159,7 @@ class _EmployeeManagementScreenState extends State<EmployeeManagementScreen> {
                 employee.email,
                 'Single use. Expires after 24 hours.',
               ].where((part) => part.isNotEmpty).join('\n'),
-              leading: _RosterAvatar(employee),
+              leading: OfficeRoleAvatar(employee: employee),
               actions: [
                 _OfficeInviteCode(code: code),
                 FilledButton(
@@ -201,7 +204,7 @@ class _EmployeeManagementScreenState extends State<EmployeeManagementScreen> {
             _ =>
               '${_employeeName(employee)} will regain access to this office.',
           },
-          leading: _RosterAvatar(employee),
+          leading: OfficeRoleAvatar(employee: employee),
           actions: [
             FilledButton(
               style: removing
@@ -420,14 +423,14 @@ class _EmployeeManagementScreenState extends State<EmployeeManagementScreen> {
               ),
             );
           }
-          final employee = visible[index - 1];
+          final employee = withPhoto(visible[index - 1]);
           return ListTile(
             key: ValueKey(employee.id),
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 8,
               vertical: 4,
             ),
-            leading: _RosterAvatar(employee),
+            leading: OfficeRoleAvatar(employee: employee),
             title: Text(
               _employeeName(employee),
               style: theme.textTheme.titleSmall,
@@ -451,35 +454,6 @@ String _employeeSubtitle(Employee employee) => [
   if (employee.isAdmin) 'Admin',
   if (!employee.isActive && !employee.isRemoved) 'Paused',
 ].join(' · ');
-
-class _RosterAvatar extends StatelessWidget {
-  const _RosterAvatar(this.employee);
-  final Employee employee;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final initials = _employeeName(employee)
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((part) => part.isNotEmpty)
-        .take(2)
-        .map((part) => part.characters.first)
-        .join()
-        .toUpperCase();
-    return ExcludeSemantics(
-      child: CircleAvatar(
-        radius: 20,
-        backgroundColor: colors.primaryContainer,
-        foregroundColor: colors.onPrimaryContainer,
-        child: Padding(
-          padding: const EdgeInsets.all(5),
-          child: FittedBox(child: Text(initials.isEmpty ? '?' : initials)),
-        ),
-      ),
-    );
-  }
-}
 
 class InviteEmployeeScreen extends StatefulWidget {
   const InviteEmployeeScreen({super.key});

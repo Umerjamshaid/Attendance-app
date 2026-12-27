@@ -125,8 +125,26 @@ assert.equal(await value('select count(*)::int as value from public.check_ins'),
 const liveTopic = `office-check-ins:${company}:${admin}`;
 await role('postgres');
 await db.exec('begin');
+const pendingPush = 'select * from attendance_internal.pending_admin_push';
+await db.exec(`insert into attendance_internal.admin_push_devices(organization_id,user_id,provider,token)
+  values ('${company}','${admin}','fcm','test-admin'), ('${company}','${employee}','fcm','test-employee')`);
 const liveRecord = await value(`insert into public.check_ins(organization_id,user_id,employee_code,request_id,captured_at,company_day,device_model)
   values ('${company}','${employee}','EMP001',gen_random_uuid(),now(),current_date,'Sample') returning id as value`);
+assert.deepEqual((await db.query(pendingPush)).rows.map(r => [r.token, r.check_in_id]), [['test-admin', liveRecord]]);
+await db.exec('savepoint push_checks');
+await db.exec(`insert into public.check_ins(organization_id,user_id,employee_code,request_id,captured_at,company_day,device_model)
+  values ('${company}','${admin}','ADMIN',gen_random_uuid(),now(),current_date,'Sample')`);
+assert.equal((await db.query(pendingPush)).rows.length, 1, 'no push for own check-in');
+await db.exec("update attendance_internal.admin_push_outbox set expires_at = now() - interval '1 second'");
+assert.equal((await db.query(pendingPush)).rows.length, 0, 'expired alerts cannot be sent');
+await db.exec('rollback to push_checks');
+await db.exec("delete from attendance_internal.admin_push_devices where token='test-admin'");
+assert.equal((await db.query('select * from attendance_internal.admin_push_outbox')).rows.length, 0);
+await db.exec('rollback to push_checks');
+await role('authenticated', admin);
+await denied(pendingPush);
+await db.exec('rollback to push_checks');
+await role('postgres');
 assert.deepEqual((await db.query('select topic,event,payload,private from realtime.messages')).rows, [
   { topic: liveTopic, event: 'check_in_saved', payload: { check_in_id: liveRecord }, private: true },
 ], 'only the active office admin receives one private signal, with no evidence');
@@ -148,6 +166,7 @@ await db.exec(`update public.memberships set role='employee' where user_id='${ad
   insert into public.check_ins(organization_id,user_id,employee_code,request_id,captured_at,company_day,device_model)
   values ('${company}','${employee}','EMP001',gen_random_uuid(),now(),current_date,'Sample');`);
 assert.equal(await value('select count(*)::int as value from realtime.messages'), 1, 'demoted admins receive no new events even on an old channel');
+assert.equal((await db.query(pendingPush)).rows.length, 0, 'demotion blocks existing queued alerts');
 await role('authenticated', admin);
 assert.equal(await value('select count(*)::int as value from realtime.messages'), 0, 'demoted admins cannot subscribe again');
 await db.exec('rollback');

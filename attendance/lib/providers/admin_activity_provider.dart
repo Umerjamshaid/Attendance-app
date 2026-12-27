@@ -35,10 +35,13 @@ class AdminActivityProvider extends ChangeNotifier {
   int _readAt = -1;
   String _readId = '';
   final _arrivals = StreamController<OfficeCheckInActivity>.broadcast();
-  final _signals = <String?>{};
+  // A null signal (subscription or own check-in) only refreshes the inbox.
+  final _signals = <String?, int>{};
+  static const _retrySeconds = [1, 2, 4, 8];
   final _announced = <String>{};
   StreamSubscription<String?>? _live;
   Timer? _liveTimer;
+  Timer? _retryTimer;
   int _liveGeneration = 0;
 
   bool get loading => _pending != null;
@@ -52,7 +55,9 @@ class AdminActivityProvider extends ChangeNotifier {
     if (_key == null || _live != null || _disposed) return;
     _live = backend.checkInActivitySignals.listen(
       (id) {
-        _signals.add(id);
+        _signals.putIfAbsent(id, () => 0);
+        // The authorized feed returns at most 30 rows.
+        if (_signals.length > 31) _signals.remove(_signals.keys.first);
         _scheduleLiveRefresh();
       },
       onError: (Object _) {
@@ -65,32 +70,62 @@ class AdminActivityProvider extends ChangeNotifier {
     _liveGeneration++;
     _liveTimer?.cancel();
     _liveTimer = null;
+    _retryTimer?.cancel();
+    _retryTimer = null;
     _signals.clear();
     final live = _live;
     _live = null;
     if (live != null) unawaited(live.cancel());
   }
 
-  void _scheduleLiveRefresh() {
+  void _scheduleLiveRefresh([
+    Duration delay = const Duration(milliseconds: 250),
+  ]) {
+    _retryTimer?.cancel();
+    _retryTimer = null;
     final generation = _liveGeneration;
-    _liveTimer ??= Timer(const Duration(milliseconds: 250), () async {
+    _liveTimer ??= Timer(delay, () async {
       // A read already in flight may have missed the newly committed rows.
       await _pending;
       if (generation != _liveGeneration) return;
-      final ids = _signals.toSet();
+      final batch = Map.of(_signals);
       _signals.clear();
       await refresh();
       if (generation != _liveGeneration) return;
       if (_error == null) {
+        batch.remove(null);
         for (final row in _rows.reversed) {
-          if (ids.contains(row.id) && isUnread(row) && _announced.add(row.id)) {
+          if (batch.remove(row.id) != null &&
+              isUnread(row) &&
+              _announced.add(row.id)) {
             if (_announced.length > 60) _announced.remove(_announced.first);
             _arrivals.add(row);
           }
         }
       }
       _liveTimer = null;
-      if (_signals.isNotEmpty) _scheduleLiveRefresh();
+      if (_error is CompanyAccessException) {
+        _signals.clear();
+        return;
+      }
+      // A broadcast can beat the read replica. Retry missing IDs as well as
+      // failed reads, but let fresh signals bypass the backoff.
+      final fresh = _signals.isNotEmpty;
+      var wait = _retrySeconds.last;
+      for (final entry in batch.entries) {
+        final attempt = entry.value;
+        if (attempt >= _retrySeconds.length) continue;
+        _signals[entry.key] = attempt + 1;
+        if (_retrySeconds[attempt] < wait) wait = _retrySeconds[attempt];
+      }
+      if (fresh) {
+        _scheduleLiveRefresh();
+      } else if (_signals.isNotEmpty) {
+        _retryTimer = Timer(
+          Duration(seconds: wait),
+          () => _scheduleLiveRefresh(Duration.zero),
+        );
+      }
     });
   }
 
