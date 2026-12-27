@@ -1,9 +1,9 @@
 # Android Release Notes
 
-## Version 1.1.5
+## Version 1.1.6
 
 The app version comes from `attendance/pubspec.yaml`. The release is
-`1.1.5+8045`; Android build numbers must increase above every build being
+`1.1.6+8046`; Android build numbers must increase above every build being
 updated. Build the universal tester APK with:
 
 ```powershell

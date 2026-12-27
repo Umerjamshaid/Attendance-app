@@ -107,11 +107,16 @@ void main() {
       await launch('1.1.5', '8045');
       expect(sheetText('Version 1.1.5 (Build 8045)'), findsOneWidget);
       await tester.pump(const Duration(seconds: 3));
-      expect(sheetText('Checked in'), findsOneWidget);
+      expect(find.bySemanticsLabel('New release delivered'), findsOneWidget);
       await tester.tap(sheetText('OK'));
       await tester.pump(const Duration(milliseconds: 500));
       expect(prefs.getString('last_seen_release'), '1.1.5');
       await launch('1.1.5', '8045');
+      expect(find.byType(BottomSheet), findsNothing);
+      await launch('1.1.6', '8046');
+      expect(sheetText('Version 1.1.6 (Build 8046)'), findsOneWidget);
+      expect(prefs.getString('last_seen_release'), '1.1.6');
+      await launch('1.1.6', '8046');
       expect(find.byType(BottomSheet), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
