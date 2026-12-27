@@ -93,8 +93,14 @@ void main() {
       expect(prefs.getString('last_seen_release'), '1.1.3');
       await launch('1.1.3', '8043');
       expect(find.byType(BottomSheet), findsNothing);
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
       await launch('1.1.4', '8044');
       expect(sheetText('Version 1.1.4 (Build 8044)'), findsOneWidget);
+      final sheet = tester.widget<BottomSheet>(find.byType(BottomSheet));
+      expect(sheet.animationController!.duration, Duration.zero);
+      expect(sheet.animationController!.reverseDuration, Duration.zero);
       expect(prefs.getString('last_seen_release'), '1.1.4');
       await launch('1.1.4', '8044');
       expect(find.byType(BottomSheet), findsNothing);

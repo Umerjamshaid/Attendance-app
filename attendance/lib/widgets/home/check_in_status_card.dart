@@ -23,81 +23,80 @@ class CheckInStatusCard extends StatelessWidget {
     final time = checkInTime.trim();
     final title = time.isEmpty ? 'Checked in' : 'Checked in at $time';
 
-    return AnimatedSize(
-      duration: reduceMotion
-          ? Duration.zero
-          : const Duration(milliseconds: 250),
-      curve: Curves.easeOutCubic,
-      alignment: Alignment.topCenter,
-      child: !isCheckedIn
-          ? const SizedBox(width: double.infinity)
-          : ScaleTransition(
-              scale: scaleAnimation,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  ProfileUi.gutter,
-                  8,
-                  ProfileUi.gutter,
-                  8,
-                ),
-                child: Semantics(
-                  container: true,
-                  liveRegion: true,
-                  label: '$title. Verified and logged.',
-                  excludeSemantics: true,
-                  child: Material(
-                    color: context.colors.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(ProfileUi.cardRadius),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: context.attendancePresent.withValues(
-                                alpha: 0.15,
+    final content = !isCheckedIn
+        ? const SizedBox(width: double.infinity)
+        : ScaleTransition(
+            scale: reduceMotion
+                ? const AlwaysStoppedAnimation(1.0)
+                : scaleAnimation,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                ProfileUi.gutter,
+                8,
+                ProfileUi.gutter,
+                8,
+              ),
+              child: Semantics(
+                container: true,
+                liveRegion: true,
+                label: '$title. Verified and logged.',
+                excludeSemantics: true,
+                child: Material(
+                  color: context.colors.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(ProfileUi.cardRadius),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: context.attendancePresent.withValues(
+                              alpha: 0.15,
+                            ),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(AppIcons.rosetteDiscountCheck, size: 24),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: ProfileUi.body(
+                                  context,
+                                  weight: FontWeight.w600,
+                                ),
                               ),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              AppIcons.rosetteDiscountCheck,
-                              size: 24,
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  title,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: ProfileUi.body(
-                                    context,
-                                    weight: FontWeight.w600,
-                                  ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Verified and logged',
+                                style: ProfileUi.small(
+                                  context,
+                                  color: context.colors.onSurfaceVariant,
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'Verified and logged',
-                                  style: ProfileUi.small(
-                                    context,
-                                    color: context.colors.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ),
             ),
+          );
+    if (reduceMotion) return content;
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: content,
     );
   }
 }

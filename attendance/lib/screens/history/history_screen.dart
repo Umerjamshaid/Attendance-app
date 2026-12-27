@@ -145,17 +145,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 ),
                 sliver: const SliverToBoxAdapter(child: DemoModeNotice()),
               ),
-            if (historyReady && historyProvider.records.isNotEmpty)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: sidePad),
-                  child: HistoryHeader(
-                    title: 'Your attendance',
-                    present: historyProvider.presentCount,
-                    absent: historyProvider.absentCount,
-                  ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: sidePad),
+                child: HistoryHeader(
+                  title: 'Your attendance',
+                  present: historyProvider.presentCount,
+                  absent: historyProvider.absentCount,
                 ),
               ),
+            ),
             SliverPadding(
               padding: EdgeInsets.symmetric(horizontal: sidePad),
               sliver: SliverToBoxAdapter(

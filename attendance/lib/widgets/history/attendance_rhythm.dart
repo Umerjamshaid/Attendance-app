@@ -46,9 +46,15 @@ class _AttendanceRhythmState extends State<AttendanceRhythm> {
     super.didUpdateWidget(oldWidget);
     // The Provider mutates its record list in place for local check-in changes.
     _indexRecords();
-    if (oldWidget.filterDay != widget.filterDay ||
-        !DateUtils.isSameDay(oldWidget.asOf, widget.asOf)) {
-      _selectedDay = _date(widget.filterDay ?? widget.asOf);
+    if (!DateUtils.isSameDay(oldWidget.asOf, widget.asOf) ||
+        !DateUtils.isSameDay(oldWidget.filterDay, widget.filterDay)) {
+      // An empty-day tap clears the list filter, not the detail selection.
+      final keepTappedDay =
+          widget.filterDay == null &&
+          oldWidget.filterDay != null &&
+          !DateUtils.isSameDay(_selectedDay, oldWidget.filterDay) &&
+          DateUtils.isSameDay(oldWidget.asOf, widget.asOf);
+      if (!keepTappedDay) _selectedDay = _date(widget.filterDay ?? widget.asOf);
     }
   }
 

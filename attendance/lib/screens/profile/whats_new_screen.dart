@@ -127,6 +127,9 @@ Future<void> showWhatsNewSheet(BuildContext context, PackageInfo info) {
   final notes = _loadNotes(context, info, preferHighlights: true);
   return showModalBottomSheet<void>(
     context: context,
+    sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+        ? AnimationStyle.noAnimation
+        : null,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,

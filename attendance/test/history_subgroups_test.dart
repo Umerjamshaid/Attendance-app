@@ -177,10 +177,14 @@ void main() {
         isEmpty,
       );
       expect(find.bySemanticsLabel('Loading history'), findsOneWidget);
+      expect(find.text('Days present'), findsOneWidget);
+      expect(find.text('Days absent'), findsOneWidget);
       fixture.backend.pending!.completeError(StateError('Test outage'));
       await load;
       await tester.pumpAndSettle();
       expect(find.text('Something went wrong'), findsOneWidget);
+      expect(find.text('Days present'), findsOneWidget);
+      expect(find.text('Days absent'), findsOneWidget);
       fixture.backend.pending = null;
       fixture.backend.days = 0;
       await fixture.history.loadHistory('DEMO001', force: true);
@@ -192,6 +196,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('No history yet'), findsOneWidget);
       expect(find.text('Overview'), findsOneWidget);
+      expect(find.text('Days present'), findsOneWidget);
+      expect(find.text('Days absent'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
