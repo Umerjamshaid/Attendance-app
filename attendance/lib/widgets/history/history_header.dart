@@ -28,7 +28,7 @@ class HistoryHeader extends StatelessWidget {
         top: false,
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -48,13 +48,13 @@ class HistoryHeader extends StatelessWidget {
               Row(
                 children: [
                   _StatBadge(
-                    label: 'Present',
+                    label: 'Days present',
                     count: present,
                     color: context.attendancePresent,
                   ),
                   const SizedBox(width: 12),
                   _StatBadge(
-                    label: 'Absent',
+                    label: 'Days absent',
                     count: absent,
                     color: context.attendanceAbsent,
                   ),
@@ -89,7 +89,7 @@ class _StatBadge extends StatelessWidget {
         label: '$count $label',
         excludeSemantics: true,
         child: Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: c.surfaceContainerLow,
             borderRadius: BorderRadius.circular(ProfileUi.cardRadius),
@@ -127,8 +127,6 @@ class _StatBadge extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: ProfileUi.caption(context),
                     ),
                   ],

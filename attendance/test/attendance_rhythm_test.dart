@@ -33,12 +33,20 @@ void main() {
       ),
     ];
 
+    DateTime? filter;
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.theme,
         home: Scaffold(
           body: SingleChildScrollView(
-            child: AttendanceRhythm(records: records, asOf: asOf),
+            child: StatefulBuilder(
+              builder: (context, setState) => AttendanceRhythm(
+                records: records,
+                asOf: asOf,
+                filterDay: filter,
+                onFilter: (day) => setState(() => filter = day),
+              ),
+            ),
           ),
         ),
       ),
@@ -67,6 +75,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Present'), findsNWidgets(2));
     expect(find.text('2'), findsOneWidget);
+    expect(filter, DateTime.utc(2026, 11, 16));
+    await tester.tap(
+      find.bySemanticsLabel(RegExp(r'Saturday, November 14, 2026: No record')),
+    );
+    await tester.pumpAndSettle();
+    expect(filter, isNull);
+    expect(find.text('Sat, Nov 14'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -533,14 +533,15 @@ session routing are unchanged in this checkpoint.
 
 - Sign-in stays dark and full-bleed without changing the user's theme after
   sign-in. The native splash and launch gate are unchanged.
-- Afterglow is authored in `assets/rive/afterglow.riv`. The pinned stable Rive
-  runtime couldn't draw its GPU Canvas effect, and the old 360 px WebP played
-  once. Android and iOS now play an offline 960 x 2080, 60 fps silent loop
-  rendered from the embedded shader. It pauses when the route is covered or
-  the app leaves the foreground, without interrupting the form.
-- The matching still appears until playback begins, on player failure,
-  on other platforms, and with reduced motion. To re-export the artwork,
-  run `python tool/render_afterglow.py` with wgpu, imageio-ffmpeg and Pillow.
+- Android and iOS load the Afterglow artboard in `assets/rive/afterglow.riv`
+  with Rive 0.15.0-dev.6, the native renderer and display-resolution texture.
+  The script ticks at 1.75x while visible, even after the timeline settles.
+  The MP4 is not bundled. The still remains for loading, reduced motion,
+  renderer unavailability and other platforms.
+- Test on a phone: watch motion beyond 10 seconds, open and dismiss the
+  keyboard, cover the route and resume from background. Widget goldens cover
+  the still only. If grain looks blocky, check the authored GPU canvas size
+  separately from Flutter's output texture.
 - The old arc shader remains on Check-in and Profile. No custom sign-in
   shader is registered in Flutter.
 
