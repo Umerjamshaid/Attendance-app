@@ -1,6 +1,6 @@
 # Admin Check-in Activity
 
-The bell next to Manage employees in Admin shows the latest 30 confirmed
+The bell next to Admin tools shows the latest 30 confirmed
 check-ins for the selected office.
 Each row contains a name (or the employee code) and the time the server received
 the check-in, displayed in the office's time zone. Opening the screen or
