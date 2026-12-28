@@ -7,7 +7,7 @@ import '../../config/ui_tokens.dart';
 enum EmployeeAccessFilter {
   all('All'),
   active('Active'),
-  inactive('Inactive');
+  paused('Paused');
 
   const EmployeeAccessFilter(this.label);
   final String label;
@@ -105,35 +105,55 @@ class _EmployeeDiscoveryBarState extends State<EmployeeDiscoveryBar> {
           ),
         ),
         const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            for (final filter in EmployeeAccessFilter.values)
-              ChoiceChip(
-                label: Text(filter.label),
-                selected: filter == widget.filter,
-                showCheckmark: false,
-                selectedColor: colors.primaryContainer,
-                backgroundColor: colors.surface,
-                side: filter == widget.filter
-                    ? BorderSide.none
-                    : BorderSide(color: colors.outlineVariant),
-                shape: const StadiumBorder(),
-                labelStyle: AppTypography.label.copyWith(
-                  color: filter == widget.filter
-                      ? colors.onPrimaryContainer
-                      : colors.onSurfaceVariant,
-                ),
-                materialTapTargetSize: MaterialTapTargetSize.padded,
-                onSelected: (selected) {
-                  if (!selected) return;
-                  HapticFeedback.selectionClick();
-                  widget.onFilterChanged(filter);
-                },
-              ),
-          ],
+        EmployeeAccessChips(
+          selected: widget.filter,
+          onChanged: widget.onFilterChanged,
         ),
+      ],
+    );
+  }
+}
+
+class EmployeeAccessChips extends StatelessWidget {
+  const EmployeeAccessChips({
+    super.key,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final EmployeeAccessFilter selected;
+  final ValueChanged<EmployeeAccessFilter> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        for (final filter in EmployeeAccessFilter.values)
+          ChoiceChip(
+            label: Text(filter.label),
+            selected: filter == selected,
+            showCheckmark: false,
+            selectedColor: colors.primaryContainer,
+            backgroundColor: colors.surface,
+            side: filter == selected
+                ? BorderSide.none
+                : BorderSide(color: colors.outlineVariant),
+            shape: const StadiumBorder(),
+            labelStyle: AppTypography.label.copyWith(
+              color: filter == selected
+                  ? colors.onPrimaryContainer
+                  : colors.onSurfaceVariant,
+            ),
+            materialTapTargetSize: MaterialTapTargetSize.padded,
+            onSelected: (value) {
+              if (!value) return;
+              HapticFeedback.selectionClick();
+              onChanged(filter);
+            },
+          ),
       ],
     );
   }

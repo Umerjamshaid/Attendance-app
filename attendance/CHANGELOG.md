@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Filter current employees by Active or Paused access while searching. Removed
+  employees stay in their own list.
 - Choose Buzz in Appearance for neutral light and dark themes with blue accents.
   The profile photo, name and description are centered below the banner again.
 - Retry a lost connection from any main tab. Admin check-in banners can now
