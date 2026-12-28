@@ -13,7 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../screens/profile/account_edit_screen.dart';
+import '../../screens/profile/profile_editors.dart';
 import '../../services/company_backend.dart';
 import '../../services/network_status.dart';
 import 'banner_actions.dart';
@@ -107,16 +107,7 @@ class ProfileHeader extends StatelessWidget {
       return;
     }
     if (auth.isPublicBuild) {
-      await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => AccountEditScreen(
-            title: 'Display name',
-            label: 'Display name',
-            initialValue: employee.name,
-            onSave: (value) => auth.updateProfile(name: value),
-          ),
-        ),
-      );
+      await showProfileOptions(context, employee);
       return;
     }
     final saved = await showModalBottomSheet<bool>(
@@ -220,10 +211,7 @@ class ProfileHeader extends StatelessWidget {
                       ring: _ring,
                       onTap: offline
                           ? null
-                          : () => _changeImage(
-                              context,
-                              (p) => p.pickPfp(employee.id),
-                            ),
+                          : () => showProfilePhoto(context, employee),
                     ),
                   ),
                 ),

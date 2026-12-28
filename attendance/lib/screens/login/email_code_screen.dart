@@ -32,6 +32,27 @@ class _EmailCodeScreenState extends State<EmailCodeScreen> {
     if (_error != null) setState(() => _error = null);
   }
 
+  Future<void> _pasteCode() async {
+    final before = _code.text;
+    String? digits;
+    try {
+      final data = await Clipboard.getData(Clipboard.kTextPlain);
+      digits = data?.text?.replaceAll(RegExp(r'[\s-]'), '');
+    } on PlatformException {
+      // Manual entry stays available when the system denies clipboard access.
+    }
+    if (!mounted || _verifying || before != _code.text) return;
+    if (digits == null || !RegExp(r'^\d{6,10}$').hasMatch(digits)) {
+      setState(() => _error = 'Copy the 6 to 10 digits from your email first.');
+      return;
+    }
+    _code.value = TextEditingValue(
+      text: digits,
+      selection: TextSelection.collapsed(offset: digits.length),
+    );
+    _clearError(digits);
+  }
+
   Future<void> _verify() async {
     if (_verifying || !_form.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
@@ -128,6 +149,11 @@ class _EmailCodeScreenState extends State<EmailCodeScreen> {
               readOnly: _verifying,
               decoration: InputDecoration(
                 labelText: 'Code from email',
+                suffixIcon: IconButton(
+                  tooltip: 'Paste code',
+                  onPressed: _verifying ? null : _pasteCode,
+                  icon: const Icon(Icons.content_paste_rounded),
+                ),
                 errorText: _error,
                 errorMaxLines: 5,
               ),

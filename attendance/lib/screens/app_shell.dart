@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:attendance/config/app_icons.dart';
 import 'package:attendance/models/office_check_in_activity.dart';
 import 'package:attendance/providers/admin_activity_provider.dart';
 import 'package:attendance/providers/auth_provider.dart';
@@ -124,6 +125,9 @@ class AppShellState extends State<AppShell> {
     await auth.refreshSession();
     if (!mounted || auth.currentUser == null) return;
     final user = auth.currentUser!;
+    if (user.isAdmin) {
+      unawaited(context.read<AdminActivityProvider?>()?.refresh());
+    }
     await context.read<AttendanceHistoryProvider>().loadHistory(
       user.id,
       force: true,
@@ -137,7 +141,6 @@ class AppShellState extends State<AppShell> {
       /* The server still enforces the last policy. */
     }
     if (mounted && user.isAdmin) {
-      unawaited(context.read<AdminActivityProvider?>()?.refresh());
       await context.read<AdminProvider>().loadDashboard();
     }
   }
@@ -198,14 +201,27 @@ class AppShellState extends State<AppShell> {
           child: Stack(
             children: [
               Positioned.fill(
-                child: PageView(
-                  key: const PageStorageKey('main-pages'),
-                  controller: _pageController,
-                  physics: MediaQuery.disableAnimationsOf(context)
-                      ? const PageScrollPhysics()
-                      : const _NavigationPagePhysics(),
-                  onPageChanged: _selectTab,
-                  children: pages,
+                child: SafeArea(
+                  top: offline,
+                  bottom: false,
+                  left: false,
+                  right: false,
+                  child: Column(
+                    children: [
+                      if (offline) const _ReconnectButton(),
+                      Expanded(
+                        child: PageView(
+                          key: const PageStorageKey('main-pages'),
+                          controller: _pageController,
+                          physics: MediaQuery.disableAnimationsOf(context)
+                              ? const PageScrollPhysics()
+                              : const _NavigationPagePhysics(),
+                          onPageChanged: _selectTab,
+                          children: pages,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const Positioned(
@@ -226,6 +242,34 @@ class AppShellState extends State<AppShell> {
       ),
     );
   }
+}
+
+class _ReconnectButton extends StatefulWidget {
+  const _ReconnectButton();
+
+  @override
+  State<_ReconnectButton> createState() => _ReconnectButtonState();
+}
+
+class _ReconnectButtonState extends State<_ReconnectButton> {
+  bool checking = false;
+
+  Future<void> _retry() async {
+    if (checking) return;
+    setState(() => checking = true);
+    try {
+      await context.read<NetworkStatus?>()?.refresh();
+    } finally {
+      if (mounted) setState(() => checking = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FilledButton.tonalIcon(
+    onPressed: checking ? null : _retry,
+    icon: const Icon(AppIcons.refresh, size: 18),
+    label: Text(checking ? 'Reconnecting...' : 'Offline · Retry'),
+  );
 }
 
 class _LiveCheckInBanners extends StatefulWidget {

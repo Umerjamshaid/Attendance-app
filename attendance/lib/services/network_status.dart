@@ -61,6 +61,8 @@ class NetworkStatus extends ChangeNotifier {
   bool _offline = false, _foreground = true, _disposed = false;
   int _generation = 0;
   Timer? _retry;
+  int _retryStep = 0;
+  static const _retrySeconds = [2, 4, 8, 15, 30];
 
   bool get offline => _offline;
 
@@ -93,8 +95,11 @@ class NetworkStatus extends ChangeNotifier {
       _offline = offline;
       notifyListeners();
     }
-    if (link && !reachable && !_disposed) {
-      _retry = Timer(const Duration(seconds: 15), refresh);
+    if (reachable || !link) {
+      _retryStep = 0;
+    } else if (!_disposed) {
+      _retry = Timer(Duration(seconds: _retrySeconds[_retryStep]), refresh);
+      if (_retryStep < _retrySeconds.length - 1) _retryStep++;
     }
   }
 

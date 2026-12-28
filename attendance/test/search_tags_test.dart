@@ -238,6 +238,10 @@ void main() {
     expect(find.byType(ListTile), findsNWidgets(2));
     await openSearch(tester);
     expect(tester.testTextInput.isVisible, isTrue);
+    expect(
+      find.text('Search by name, ID, department or email'),
+      findsOneWidget,
+    );
     for (final query in [
       ' ALICE ',
       'emp001',
@@ -248,6 +252,7 @@ void main() {
       await tester.enterText(find.byKey(_searchInput), query);
       await tester.pump();
       expect(find.widgetWithText(ListTile, 'Alice Johnson'), findsOneWidget);
+      expect(find.text('1 match'), findsOneWidget);
       expect(find.widgetWithText(ListTile, 'Sam Lee'), findsNothing);
     }
     await tester.enterText(find.byKey(_searchInput), 'not-found');

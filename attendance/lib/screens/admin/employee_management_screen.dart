@@ -370,7 +370,10 @@ class _EmployeeManagementScreenState extends State<EmployeeManagementScreen>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(snapshot.error.toString(), textAlign: TextAlign.center),
+              Text(switch (snapshot.error) {
+                CompanyException(:final message) => message,
+                _ => 'Could not load employees. Check your connection and try again.',
+              }, textAlign: TextAlign.center),
               TextButton(onPressed: _reload, child: const Text('Retry')),
             ],
           ),
@@ -380,9 +383,11 @@ class _EmployeeManagementScreenState extends State<EmployeeManagementScreen>
     if (!snapshot.hasData) {
       return const Center(child: CircularProgressIndicator());
     }
-    final terms = _search.text.toLowerCase().trim().split(RegExp(r'\s+'));
+    final query = _search.text.toLowerCase().trim();
+    final terms = query.split(RegExp(r'\s+'));
     final visible = snapshot.data!.where((employee) {
       if (employee.isRemoved != _removed) return false;
+      if (query.isEmpty) return true;
       final text =
           '${employee.name} ${employee.id} ${employee.department} ${employee.email}'
               .toLowerCase();
@@ -403,7 +408,7 @@ class _EmployeeManagementScreenState extends State<EmployeeManagementScreen>
             return Padding(
               padding: const EdgeInsets.all(24),
               child: Text(
-                _search.text.trim().isNotEmpty
+                query.isNotEmpty
                     ? 'No employees found'
                     : _removed
                     ? 'No removed employees'
@@ -415,10 +420,17 @@ class _EmployeeManagementScreenState extends State<EmployeeManagementScreen>
           if (index == 0) {
             return Padding(
               padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
-              child: Text(
-                '${visible.length} ${visible.length == 1 ? 'employee' : 'employees'}',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+              child: Semantics(
+                liveRegion: _searching,
+                child: Text(
+                  !_searching
+                      ? '${visible.length} ${visible.length == 1 ? 'employee' : 'employees'}'
+                      : query.isEmpty
+                      ? 'Search by name, ID, department or email'
+                      : '${visible.length} ${visible.length == 1 ? 'match' : 'matches'}',
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             );

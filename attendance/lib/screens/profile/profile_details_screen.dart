@@ -1,3 +1,5 @@
+import 'profile_route.dart';
+
 import 'package:attendance/widgets/app_toast.dart';
 import 'package:attendance/config/app_icons.dart';
 import 'package:flutter/foundation.dart';
@@ -17,7 +19,7 @@ class ProfileDetailsScreen extends StatefulWidget {
 
   static Future<void> open(BuildContext context, Employee user) async {
     final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => ProfileDetailsScreen(user: user)),
+      ProfileRoute(builder: (_) => ProfileDetailsScreen(user: user)),
     );
     if (saved == true && context.mounted) {
       AppToast.of(context).showSnackBar(

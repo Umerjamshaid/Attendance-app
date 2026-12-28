@@ -64,10 +64,12 @@ void main() {
     await _mount(tester, confirmations: 2, enabled: false);
     await tester.pump(const Duration(milliseconds: 250));
     final first = tester.widget<ArcSheen>(sheen);
+    expect(find.byIcon(AppIcons.check), findsOneWidget);
     expect(first.opacity, greaterThan(.5));
     await tester.pump(const Duration(milliseconds: 200));
     expect(tester.widget<ArcSheen>(sheen).heading, greaterThan(first.heading));
     await tester.pumpAndSettle();
+    expect(find.byIcon(AppIcons.check), findsNothing);
     expect(tester.widget<ArcSheen>(sheen).opacity, 0);
 
     await _mount(tester, confirmations: 2);

@@ -1,3 +1,5 @@
+import 'profile_route.dart';
+
 import 'package:attendance/widgets/app_toast.dart';
 
 import '../../widgets/app_identity_footer.dart';
@@ -26,6 +28,7 @@ import '../office/office_work_screen.dart';
 import 'support_section.dart';
 import 'whats_new_screen.dart';
 import 'account_edit_screen.dart';
+import 'profile_editors.dart';
 import 'account_security_screen.dart';
 import '../admin/employee_management_screen.dart';
 
@@ -83,17 +86,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return;
     }
     if (auth.isPublicBuild) {
-      final saved = await Navigator.of(context).push<bool>(
-        MaterialPageRoute(
-          builder: (_) => AccountEditScreen(
-            title: 'Display name',
-            label: 'Display name',
-            initialValue: user.name,
-            onSave: (value) => auth.updateProfile(name: value),
-          ),
-        ),
-      );
-      if (saved == true) _feedback('Profile saved.');
+      await showProfileField(context, user, ProfileField.name);
       return;
     }
     final saved = await showModalBottomSheet<bool>(
@@ -173,8 +166,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (user != null) ...[
           _SettingsProfileHeader(
             user: user,
-            path: avatar,
-            edit: offline ? null : () => _editProfile(user),
+            path: avatar ?? user.avatarUrl,
+            edit: offline || auth.isPreview
+                ? null
+                : () => showProfilePhoto(context, user),
           ),
           SettingsSection(
             title: auth.isPublicBuild ? 'Profile' : 'Account',
@@ -183,21 +178,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 auth.isPublicBuild ? 'Display name' : 'Edit profile',
                 onTap: offline ? null : () => _editProfile(user),
               ),
-              if (auth.isPublicBuild)
-                SettingsRow(
-                  'Profile photo',
-                  onTap: auth.isPreview || offline
-                      ? null
-                      : () async {
-                          try {
-                            await context.read<ProfileProvider>().pickPfp(
-                              user.id,
-                            );
-                          } catch (e) {
-                            _feedback(e.toString());
-                          }
-                        },
-                ),
+              SettingsRow(
+                'Profile description',
+                onTap: auth.isPreview || offline
+                    ? null
+                    : () => showProfileField(
+                        context,
+                        user,
+                        ProfileField.description,
+                      ),
+              ),
+              SettingsRow(
+                'Profile photo',
+                onTap: auth.isPreview || offline
+                    ? null
+                    : () => showProfilePhoto(context, user),
+              ),
               SettingsRow(
                 'Profile details',
                 onTap: auth.isPreview || offline
@@ -226,7 +222,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onTap: auth.isPreview || offline
                       ? null
                       : () => Navigator.of(context).push(
-                          MaterialPageRoute(
+                          ProfileRoute(
                             builder: (_) => const AccountSecurityScreen(),
                           ),
                         ),
@@ -235,12 +231,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
         ],
         if (auth.backend?.officeWork case final work?)
-          SettingsSection(title: 'Office', rows: [
-            SettingsRow('Office workspace', detail: user?.officeName,
-              onTap: offline ? null : () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => OfficeWorkScreen(work: work, scope: scope),
-              ))),
-          ]),
+          SettingsSection(
+            title: 'Office',
+            rows: [
+              SettingsRow(
+                'Office workspace',
+                detail: user?.officeName,
+                onTap: offline
+                    ? null
+                    : () => Navigator.of(context).push(
+                        ProfileRoute(
+                          builder: (_) =>
+                              OfficeWorkScreen(work: work, scope: scope),
+                        ),
+                      ),
+              ),
+            ],
+          ),
         SettingsSection(
           title: 'Appearance',
           rows: [
@@ -248,7 +255,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               'Theme',
               detail: '${themeModeLabel(mode)} · ${palette.label}',
               onTap: () => Navigator.of(context).push<void>(
-                MaterialPageRoute(builder: (_) => const AppearanceScreen()),
+                ProfileRoute(builder: (_) => const AppearanceScreen()),
               ),
             ),
           ],
@@ -272,7 +279,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onTap: offline
                         ? null
                         : () => Navigator.of(context).push(
-                            MaterialPageRoute(
+                            ProfileRoute(
                               builder: (_) => const EmployeeManagementScreen(),
                             ),
                           ),
@@ -307,14 +314,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             SettingsRow(
               "What's new",
               onTap: () => Navigator.of(context).push<void>(
-                MaterialPageRoute(builder: (_) => const WhatsNewScreen()),
+                ProfileRoute(builder: (_) => const WhatsNewScreen()),
               ),
             ),
             SettingsRow(
               'Privacy & security',
-              onTap: () => Navigator.of(context).push<void>(
-                MaterialPageRoute(builder: (_) => const PrivacyScreen()),
-              ),
+              onTap: () => Navigator.of(
+                context,
+              ).push<void>(ProfileRoute(builder: (_) => const PrivacyScreen())),
             ),
           ],
         ),
@@ -356,7 +363,7 @@ class _SettingsProfileHeader extends StatelessWidget {
       child: Column(
         children: [
           IconButton(
-            tooltip: 'Edit profile information',
+            tooltip: 'Edit profile photo',
             onPressed: edit,
             padding: EdgeInsets.zero,
             icon: ClipOval(

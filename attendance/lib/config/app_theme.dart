@@ -7,14 +7,27 @@ import 'ui_tokens.dart';
 
 enum AppPalette {
   olive('Olive & Gold'),
+  buzz('Buzz', Color(0xFF262626)),
   tide('Tide', Color(0xFF006D73)),
   iris('Iris', Color(0xFF7155A2)),
-  graphite('Graphite', Color(0xFF53605F));
+  graphite('Graphite', Color(0xFF53605F)),
+  // Matched light/dark surfaces inspired by Buzz's editor theme pairs.
+  github('GitHub', Color(0xFF0969DA), 0xFFFFFFFF, 0xFF24292E),
+  rosePine('Rose Pine', Color(0xFFB4637A), 0xFFFFFAF3, 0xFF191724),
+  catppuccin('Catppuccin', Color(0xFF8839EF), 0xFFEFF1F5, 0xFF1E1E2E),
+  nord('Nord', Color(0xFF477788), 0xFFECEFF4, 0xFF2E3440);
 
-  const AppPalette(this.label, [this.seed]);
+  const AppPalette(
+    this.label, [
+    this.seed,
+    this.lightSurface,
+    this.darkSurface,
+  ]);
 
   final String label;
   final Color? seed;
+  final int? lightSurface;
+  final int? darkSurface;
 }
 
 class AppTheme {
@@ -32,18 +45,20 @@ class AppTheme {
 
   static final theme = _build(buzzLightScheme);
   static final darkTheme = _build(buzzDarkScheme);
-  static final _themes = {
-    for (final palette in AppPalette.values)
-      if (palette.seed != null)
-        for (final brightness in Brightness.values)
-          (palette, brightness): _build(_scheme(palette, brightness)),
-  };
+  static final _themes = <(AppPalette, Brightness), ThemeData>{};
 
-  static ThemeData forPalette(AppPalette palette, Brightness brightness) =>
-      _themes[(palette, brightness)] ??
-      (brightness == Brightness.dark ? darkTheme : theme);
+  static ThemeData forPalette(AppPalette palette, Brightness brightness) {
+    if (palette.seed == null) {
+      return brightness == Brightness.dark ? darkTheme : theme;
+    }
+    return _themes.putIfAbsent((
+      palette,
+      brightness,
+    ), () => _build(_scheme(palette, brightness)));
+  }
 
   static ColorScheme _scheme(AppPalette palette, Brightness brightness) {
+    if (palette == AppPalette.buzz) return _buzzMobile(brightness);
     final colors = ColorScheme.fromSeed(
       seedColor: palette.seed!,
       brightness: brightness,
@@ -52,6 +67,31 @@ class AppTheme {
           : DynamicSchemeVariant.tonalSpot,
       surfaceTint: Colors.transparent,
     );
+    final dark = brightness == Brightness.dark;
+    final base = dark ? palette.darkSurface : palette.lightSurface;
+    if (base != null) {
+      final surface = Color(base);
+      Color layer(double amount) => dark
+          ? Color.lerp(surface, Colors.white, amount)!
+          : Color.lerp(
+              Color.lerp(surface, Colors.white, .55),
+              colors.primary,
+              amount * .65,
+            )!;
+      return colors.copyWith(
+        surface: surface,
+        surfaceDim: dark ? surface : layer(.09),
+        surfaceBright: dark ? layer(.11) : Colors.white,
+        surfaceContainerLowest: dark
+            ? Color.lerp(surface, Colors.black, .15)
+            : Colors.white,
+        surfaceContainerLow: layer(.018),
+        surfaceContainer: layer(.035),
+        surfaceContainerHigh: layer(.05),
+        surfaceContainerHighest: layer(.065),
+        outlineVariant: Color.lerp(surface, colors.onSurface, .26),
+      );
+    }
     if (brightness == Brightness.light) {
       return colors.copyWith(
         surfaceContainerHighest: Color.alphaBlend(
@@ -80,6 +120,47 @@ class AppTheme {
               .24,
             )
           : colors.outlineVariant,
+    );
+  }
+
+  // Buzz mobile uses neutral navigation and controls, with blue for emphasis.
+  static ColorScheme _buzzMobile(Brightness brightness) {
+    final dark = brightness == Brightness.dark;
+    Color pair(int light, int night) => Color(dark ? night : light);
+    final ink = pair(0xff0a0a0a, 0xffffffff);
+    final surface = dark ? Colors.black : Colors.white;
+    final group = pair(0xfff0f0f0, 0xff282828);
+    final subtle = pair(0xff646464, 0xffc7c7c7);
+    final edge = pair(0xffe8e8e8, 0xff1a1a1a);
+    return ColorScheme.fromSeed(
+      seedColor: AppPalette.buzz.seed!,
+      brightness: brightness,
+      dynamicSchemeVariant: DynamicSchemeVariant.monochrome,
+      primary: pair(0xff262626, 0xffffffff),
+      onPrimary: surface,
+      primaryContainer: group,
+      onPrimaryContainer: ink,
+      secondary: subtle,
+      onSecondary: surface,
+      secondaryContainer: group,
+      onSecondaryContainer: ink,
+      tertiary: pair(0xff0b5fa8, 0xff83c4ff),
+      onTertiary: surface,
+      tertiaryContainer: pair(0xffe6f4fe, 0xff0d2847),
+      onTertiaryContainer: pair(0xff113264, 0xffc2e6ff),
+      surface: surface,
+      onSurface: ink,
+      onSurfaceVariant: subtle,
+      surfaceContainerLowest: surface,
+      surfaceContainerLow: pair(0xfff5f5f6, 0xff101010),
+      surfaceContainer: pair(0xfff0f0f0, 0xff1a1a1a),
+      surfaceContainerHigh: pair(0xffe8e8e8, 0xff282828),
+      surfaceContainerHighest: pair(0xfff5f5f6, 0xff282828),
+      outline: subtle,
+      outlineVariant: edge,
+      error: pair(0xffce2c31, 0xffff9592),
+      onError: pair(0xffffffff, 0xff191111),
+      surfaceTint: Colors.transparent,
     );
   }
 

@@ -76,12 +76,14 @@ class _NetworkNoticeState extends State<_NetworkNotice> {
       _offline = offline;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || offline != _offline) return;
+        final auth = context.read<AuthProvider>();
         if (offline) {
+          // The signed-in shell has a persistent retry control in this space.
+          if (auth.isAuthenticated && !auth.needsPasswordSetup) return;
           AppToast.of(context).showSnackBar(
             const SnackBar(content: Text(NetworkStatus.offlineMessage)),
           );
         } else {
-          final auth = context.read<AuthProvider>();
           if (!auth.isPreview &&
               !auth.isAuthenticated &&
               auth.status != AuthStatus.authenticating) {

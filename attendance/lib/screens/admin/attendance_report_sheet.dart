@@ -50,7 +50,8 @@ class _ReportSheetState extends State<_ReportSheet> {
   late Future<DateTime?> _access = widget.backend.attendanceReportToday();
   ReportFormat _format = ReportFormat.csv;
   DateTimeRange? _selection;
-  bool _busy = false;
+  String? _progress;
+  bool get _busy => _progress != null;
   String? _message;
 
   bool get _current =>
@@ -82,7 +83,7 @@ class _ReportSheetState extends State<_ReportSheet> {
   Future<void> _save(DateTimeRange range) async {
     if (_busy || !_current) return;
     setState(() {
-      _busy = true;
+      _progress = 'Preparing report...';
       _message = null;
     });
     String? result;
@@ -95,18 +96,21 @@ class _ReportSheetState extends State<_ReportSheet> {
       if (!_current) return;
       if (report.rows.isEmpty) {
         result = 'No check-ins in this date range.';
-      } else if (await saveAttendanceReport(
-        report,
-        _format,
-        range.start,
-        range.end,
-        () {
-          if (!_current) return false;
-          widget.backend.validateContext();
-          return true;
-        },
-      )) {
-        result = 'Report saved.';
+      } else {
+        setState(() => _progress = 'Saving ${_format.name.toUpperCase()}...');
+        if (await saveAttendanceReport(
+          report,
+          _format,
+          range.start,
+          range.end,
+          () {
+            if (!_current) return false;
+            widget.backend.validateContext();
+            return true;
+          },
+        )) {
+          result = 'Report saved.';
+        }
       }
     } on CompanyException catch (e) {
       result = e.message;
@@ -115,7 +119,7 @@ class _ReportSheetState extends State<_ReportSheet> {
     } finally {
       if (mounted) {
         setState(() {
-          _busy = false;
+          _progress = null;
           _message = result;
         });
       }
@@ -184,10 +188,11 @@ class _ReportSheetState extends State<_ReportSheet> {
               FilledButton.icon(
                 onPressed: _busy ? null : () => _save(range),
                 icon: const Icon(AppIcons.download),
-                label: Text(
-                  _busy
-                      ? 'Preparing report...'
-                      : 'Save ${_format.name.toUpperCase()}',
+                label: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _progress ?? 'Save ${_format.name.toUpperCase()}',
+                  ),
                 ),
               ),
               if (_message != null)
