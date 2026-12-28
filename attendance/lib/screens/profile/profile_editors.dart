@@ -11,12 +11,18 @@ import '../../widgets/user-profile/profile_menu_item.dart';
 import 'account_edit_screen.dart';
 import 'profile_photo_editor.dart';
 
-Future<T?> _editorSheet<T>(BuildContext context, Widget child) {
+Future<T?> _editorSheet<T>(
+  BuildContext context,
+  Widget child, {
+  bool allowDrag = false,
+}) {
   return showModalBottomSheet<T>(
     context: context,
     useSafeArea: true,
     isScrollControlled: true,
-    showDragHandle: true,
+    // Drag dismissal pops directly, bypassing the editors' PopScope guards.
+    enableDrag: allowDrag,
+    showDragHandle: allowDrag,
     sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
         ? AnimationStyle.noAnimation
         : const AnimationStyle(
@@ -60,6 +66,7 @@ Future<void> showProfileOptions(BuildContext context, Employee user) async {
         ),
       ),
     ),
+    allowDrag: true,
   );
   if (!context.mounted || action == null) return;
   if (action == _Action.photo) {

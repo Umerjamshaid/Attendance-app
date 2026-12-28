@@ -58,6 +58,9 @@ void main() {
     for (final title in ['Display name', 'Profile description']) {
       await tester.tap(find.text('Edit profile'));
       await tester.pumpAndSettle();
+      final options = tester.widget<BottomSheet>(find.byType(BottomSheet));
+      expect(options.enableDrag, isTrue);
+      expect(options.showDragHandle, isTrue);
       await tester.tap(find.text(title));
       await tester.pumpAndSettle();
       expect(find.byType(BottomSheet), findsOneWidget);
@@ -65,6 +68,14 @@ void main() {
       final name = title == 'Display name';
       expect(tester.widget<TextField>(field).maxLines, name ? 1 : 5);
       await tester.enterText(field, name ? ' Taylor ' : ' Team lead ');
+      await tester.pumpAndSettle();
+      await tester.drag(find.text(title), const Offset(0, 500));
+      await tester.pumpAndSettle();
+      expect(field, findsOneWidget);
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsOneWidget);
+      await tester.tap(find.text('Keep editing'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Save changes'));
       await tester.pumpAndSettle();

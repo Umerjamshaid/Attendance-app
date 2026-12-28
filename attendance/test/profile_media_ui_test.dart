@@ -373,6 +373,9 @@ void main() {
       for (final source in ['Gallery', 'Camera']) {
         await tester.tap(find.text('Edit'));
         await tester.pumpAndSettle();
+        final sheet = tester.widget<BottomSheet>(find.byType(BottomSheet));
+        expect(sheet.enableDrag, isFalse);
+        expect(sheet.showDragHandle, isFalse);
         await tester.tap(find.text(source));
         await _pumpUntil(
           tester,

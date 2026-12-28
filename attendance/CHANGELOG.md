@@ -20,7 +20,7 @@ Take a profile photo or choose one from your gallery. Preview and crop it before
 ### Details
 
 - Pinch and drag to frame a still photo, or reset the crop. Animated photos keep their original frames.
-- Profile and Settings pages slide up on open and respect reduced motion.
+- Settings and Profile utility pages slide up on open and respect reduced motion.
 - Try the new paired palettes under Appearance. Your cover banner and tags are still yours to edit.
 
 ## 1.1.7 - 2026-12-27
