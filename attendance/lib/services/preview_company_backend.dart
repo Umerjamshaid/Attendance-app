@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../models/attendance_record_model.dart';
 import '../models/employees_model.dart';
+import '../models/office_admin_event.dart';
 import '../models/office_check_in_activity.dart';
 import '../models/office_model.dart';
 import 'company_backend.dart';
@@ -136,6 +137,28 @@ class PreviewCompanyBackend extends CompanyBackend {
           timestamp: DateTime(now.year, now.month, now.day - i, 9, 5),
           device: 'Sample Android device',
         ),
+    ];
+  }
+
+  @override
+  bool get supportsAdminLog => available;
+
+  @override
+  Future<List<OfficeAdminEvent>> adminLog() async {
+    validateContext();
+    final now = companyNow;
+    return [
+      OfficeAdminEvent(
+        action: 'access_restored',
+        actorCode: 'DEMO001',
+        targetCode: 'DEMO002',
+        occurredAt: now.subtract(const Duration(minutes: 15)),
+      ),
+      OfficeAdminEvent(
+        action: 'window_changed',
+        actorCode: 'DEMO001',
+        occurredAt: now.subtract(const Duration(hours: 2)),
+      ),
     ];
   }
 

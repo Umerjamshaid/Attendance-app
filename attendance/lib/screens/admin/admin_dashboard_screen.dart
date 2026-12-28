@@ -25,6 +25,7 @@ import 'attendance_report_sheet.dart';
 import '../../services/attendance_report_export.dart';
 import '../../providers/auth_provider.dart';
 import 'admin_actions_sheet.dart';
+import 'admin_audit_screen.dart';
 import 'employee_management_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
@@ -240,6 +241,15 @@ class AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget _buildSliverAppBar() {
     final auth = context.watch<AuthProvider>();
     final backend = auth.backend;
+    final scope = auth.officeScopeKey;
+    final VoidCallback? openAudit =
+        auth.currentUser?.isAdmin == true &&
+            auth.currentUser?.isActive == true &&
+            backend?.supportsAdminLog == true
+        ? () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => AdminAuditScreen(scope: scope)),
+          )
+        : null;
     final VoidCallback? openReports =
         reportSaveSupported &&
             auth.currentUser?.isAdmin == true &&
@@ -307,7 +317,9 @@ class AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   onPressed: _openNotifications,
                 ),
               ),
-            if (openReports != null || openEmployees != null)
+            if (openReports != null ||
+                openEmployees != null ||
+                openAudit != null)
               IconButton.filledTonal(
                 tooltip: 'Admin tools',
                 icon: const Icon(AppIcons.adjustments),
@@ -315,6 +327,7 @@ class AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   context,
                   onEmployees: openEmployees,
                   onReports: openReports,
+                  onAudit: openAudit,
                 ),
               ),
           ],

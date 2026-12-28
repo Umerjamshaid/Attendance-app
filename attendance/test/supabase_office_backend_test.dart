@@ -79,6 +79,24 @@ class _Server {
   Future<http.Response> handle(http.Request request) async {
     calls.add(request);
     final path = request.url.path;
+    if (path.endsWith('/office_admin_log')) {
+      if (!activityAvailable) {
+        return json({'code': 'PGRST202', 'message': 'Function missing'}, 404);
+      }
+      if (active != _a ||
+          jsonDecode(request.body)['p_organization'] != active) {
+        return json({'code': '42501', 'message': 'office_admin_required'}, 403);
+      }
+      return json([
+        {
+          'action': 'access_paused',
+          'actor_code': 'ADMIN',
+          'target_code': 'EMP001',
+          'occurred_at': '2026-12-28T04:10:00Z',
+          'office_timezone': 'Asia/Karachi',
+        },
+      ]);
+    }
     if (path.endsWith('/office_check_in_activity')) {
       if (!activityAvailable) {
         return json({'code': 'PGRST202', 'message': 'Function missing'}, 404);
@@ -429,6 +447,50 @@ void main() {
       await assertion;
     },
   );
+  test(
+    'audit log is office-scoped and handles missing or denied RPCs',
+    () async {
+      final server = _Server();
+      final client = SupabaseClient(
+        'https://office-backend.example.invalid',
+        'test-publishable-key',
+        httpClient: MockClient(server.handle),
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+      );
+      addTearDown(client.dispose);
+      final root = SupabaseCompanyBackend(client);
+      final office = root.forOffice(
+        await root.signIn('test@example.invalid', 'test-password'),
+      );
+      final event = (await office.adminLog()).single;
+      expect(jsonDecode(server.calls.last.body), {'p_organization': _a});
+      expect(event.title, 'Paused access');
+      expect(event.actorCode, 'ADMIN');
+      expect(event.targetCode, 'EMP001');
+      expect(event.occurredAt.hour, 9);
+      server.activityAvailable = false;
+      await expectLater(
+        office.adminLog(),
+        throwsA(
+          isA<CompanyException>().having(
+            (e) => e.message,
+            'message',
+            contains('not set up'),
+          ),
+        ),
+      );
+      server.activityAvailable = true;
+      final next = root.forOffice(await root.switchOffice(_b));
+      await expectLater(
+        next.adminLog(),
+        throwsA(isA<CompanyAccessException>()),
+      );
+      final count = server.calls.length;
+      await expectLater(office.adminLog(), throwsA(isA<CompanyException>()));
+      expect(server.calls, hasLength(count));
+    },
+  );
+
   test(
     'activity coalesces overlapping reads and rejects late office results',
     () async {
