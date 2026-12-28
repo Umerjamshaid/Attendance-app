@@ -69,7 +69,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
     HapticFeedback.lightImpact();
     final userId = context.read<AuthProvider>().currentUser?.id;
     if (userId != null) {
-      await context.read<AttendanceHistoryProvider>().loadHistory(userId);
+      await context.read<AttendanceHistoryProvider>().loadHistory(
+        userId,
+        force: true,
+      );
     }
   }
 
@@ -128,6 +131,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ),
           leadingSlivers: [
             _buildSliverAppBar(
+              syncing: historyProvider.isLoading,
               openReplay: historyReady && allGroups.isNotEmpty
                   ? () => showCheckInReplay(context, historyProvider.records)
                   : null,
@@ -241,7 +245,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 child: _EmptyState(
                   icon: AppIcons.alertCircle,
                   title: 'Something went wrong',
-                  subtitle: historyProvider.error!,
+                  subtitle: 'Could not load your history. Check your connection and try again.',
                   isError: true,
                   onRefresh: _onRefresh,
                 ),
@@ -269,6 +273,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   Widget _buildSliverAppBar({
+    required bool syncing,
     required VoidCallback? openReplay,
     required VoidCallback? openCalendar,
   }) {
@@ -286,6 +291,18 @@ class _HistoryScreenState extends State<HistoryScreen> {
       actions: [
         ToolbarActions(
           children: [
+            if (syncing)
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: SizedBox.square(
+                  dimension: AppLayout.compactIconSize,
+                  child: CircularProgressIndicator(
+                    semanticsLabel: 'Syncing history',
+                    strokeWidth: 2,
+                    value: MediaQuery.disableAnimationsOf(context) ? 1 : null,
+                  ),
+                ),
+              ),
             if (openCalendar != null)
               IconButton(
                 tooltip: 'Filter by date',

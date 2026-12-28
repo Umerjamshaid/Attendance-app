@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Choose Buzz in Appearance for neutral light and dark themes with blue accents.
+  The profile photo, name and description are centered below the banner again.
+- Retry a lost connection from any main tab. Admin check-in banners can now
+  recover on refresh after automatic retries stop.
+- History shows sync activity and fetches fresh records on pull-to-refresh.
+  Employee search shows searchable fields and live match counts.
+- Paste an email code without submitting it. Check-ins animate a checkmark
+  after confirmation, and exports distinguish preparation from saving.
+
 ## 1.1.8 - 2026-12-28
 
 ### Highlights

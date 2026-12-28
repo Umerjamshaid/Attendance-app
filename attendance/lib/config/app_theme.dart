@@ -7,6 +7,7 @@ import 'ui_tokens.dart';
 
 enum AppPalette {
   olive('Olive & Gold'),
+  buzz('Buzz', Color(0xFF262626)),
   tide('Tide', Color(0xFF006D73)),
   iris('Iris', Color(0xFF7155A2)),
   graphite('Graphite', Color(0xFF53605F)),
@@ -57,6 +58,7 @@ class AppTheme {
   }
 
   static ColorScheme _scheme(AppPalette palette, Brightness brightness) {
+    if (palette == AppPalette.buzz) return _buzzMobile(brightness);
     final colors = ColorScheme.fromSeed(
       seedColor: palette.seed!,
       brightness: brightness,
@@ -118,6 +120,47 @@ class AppTheme {
               .24,
             )
           : colors.outlineVariant,
+    );
+  }
+
+  // Buzz mobile uses neutral navigation and controls, with blue for emphasis.
+  static ColorScheme _buzzMobile(Brightness brightness) {
+    final dark = brightness == Brightness.dark;
+    Color pair(int light, int night) => Color(dark ? night : light);
+    final ink = pair(0xff0a0a0a, 0xffffffff);
+    final surface = dark ? Colors.black : Colors.white;
+    final group = pair(0xfff0f0f0, 0xff282828);
+    final subtle = pair(0xff646464, 0xffc7c7c7);
+    final edge = pair(0xffe8e8e8, 0xff1a1a1a);
+    return ColorScheme.fromSeed(
+      seedColor: AppPalette.buzz.seed!,
+      brightness: brightness,
+      dynamicSchemeVariant: DynamicSchemeVariant.monochrome,
+      primary: pair(0xff262626, 0xffffffff),
+      onPrimary: surface,
+      primaryContainer: group,
+      onPrimaryContainer: ink,
+      secondary: subtle,
+      onSecondary: surface,
+      secondaryContainer: group,
+      onSecondaryContainer: ink,
+      tertiary: pair(0xff0b5fa8, 0xff83c4ff),
+      onTertiary: surface,
+      tertiaryContainer: pair(0xffe6f4fe, 0xff0d2847),
+      onTertiaryContainer: pair(0xff113264, 0xffc2e6ff),
+      surface: surface,
+      onSurface: ink,
+      onSurfaceVariant: subtle,
+      surfaceContainerLowest: surface,
+      surfaceContainerLow: pair(0xfff5f5f6, 0xff101010),
+      surfaceContainer: pair(0xfff0f0f0, 0xff1a1a1a),
+      surfaceContainerHigh: pair(0xffe8e8e8, 0xff282828),
+      surfaceContainerHighest: pair(0xfff5f5f6, 0xff282828),
+      outline: subtle,
+      outlineVariant: edge,
+      error: pair(0xffce2c31, 0xffff9592),
+      onError: pair(0xffffffff, 0xff191111),
+      surfaceTint: Colors.transparent,
     );
   }
 

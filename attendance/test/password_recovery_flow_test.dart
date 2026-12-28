@@ -10,6 +10,7 @@ import 'package:attendance/screens/login/password_setup_screen.dart';
 import 'package:attendance/services/company_backend.dart';
 import 'package:attendance/services/preview_company_backend.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -172,7 +173,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(backend.codeRequest, isNull);
     await tester.enterText(field('Work email'), 'employee@example.invalid');
-    await tester.enterText(field('Code from email'), '123456');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.getData') return {'text': '123 456'};
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    final paste = find.byTooltip('Paste code');
+    await tester.ensureVisible(paste);
+    await tester.pumpAndSettle();
+    await tester.tap(paste);
+    await tester.pumpAndSettle();
     tester.view.viewInsets = const FakeViewPadding(bottom: 240);
     await tester.pumpAndSettle();
     await tester.ensureVisible(submit);

@@ -68,7 +68,13 @@ class AppearanceScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 24),
-        Text('Color palette', style: Theme.of(context).textTheme.titleMedium),
+        Semantics(
+          header: true,
+          child: Text(
+            'Color palette',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
         const SizedBox(height: 12),
         LayoutBuilder(
           builder: (context, box) {

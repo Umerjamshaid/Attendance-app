@@ -221,25 +221,55 @@ class _AttendanceButtonState extends State<AttendanceButton>
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: foreground.withValues(alpha: .14),
-                                    ),
-                                    child: SizedBox.square(
-                                      dimension: 44,
-                                      child: Center(
-                                        child: SizedBox.square(
-                                          dimension: AppLayout.iconSize,
-                                          child: busy && _animate
-                                              ? CircularProgressIndicator(
-                                                  color: foreground,
-                                                  strokeWidth: 2,
-                                                )
-                                              : Icon(glyph, color: foreground),
+                                  AnimatedBuilder(
+                                    animation: _confirmation,
+                                    builder: (context, _) {
+                                      final t = _confirmation.value;
+                                      final amount = _animate && !busy && t < 1
+                                          ? math.sin(math.pi * t)
+                                          : 0.0;
+                                      final accepted = amount > .25;
+                                      return Transform.rotate(
+                                        angle: -.18 * amount,
+                                        child: Container(
+                                          width: 44,
+                                          height: 44,
+                                          alignment: Alignment.center,
+                                          decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(
+                                              22 - 10 * amount,
+                                            ),
+                                            color: Color.lerp(
+                                              foreground.withValues(alpha: .14),
+                                              foreground,
+                                              amount,
+                                            ),
+                                          ),
+                                          child: SizedBox.square(
+                                            dimension: AppLayout.iconSize,
+                                            child: busy && _animate
+                                                ? CircularProgressIndicator(
+                                                    color: foreground,
+                                                    strokeWidth: 2,
+                                                  )
+                                                : accepted
+                                                ? Transform.rotate(
+                                                    angle: .18 * amount,
+                                                    child: Icon(
+                                                      AppIcons.check,
+                                                      color: amount > .5
+                                                          ? background
+                                                          : foreground,
+                                                    ),
+                                                  )
+                                                : Icon(
+                                                    glyph,
+                                                    color: foreground,
+                                                  ),
+                                          ),
                                         ),
-                                      ),
-                                    ),
+                                      );
+                                    },
                                   ),
                                   const SizedBox(height: 10),
                                   ConstrainedBox(
