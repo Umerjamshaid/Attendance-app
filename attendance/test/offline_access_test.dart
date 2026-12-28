@@ -24,6 +24,28 @@ import 'support/overview_fonts.dart';
 import 'support/test_fonts.dart';
 
 void main() {
+  testWidgets('backend retries back off and reset after recovery', (
+    tester,
+  ) async {
+    var probes = 0;
+    final status = NetworkStatus(
+      links: const Stream.empty(),
+      checkLink: () async => true,
+      probe: () async => ++probes == 3,
+    );
+    await tester.pump();
+    expect(status.offline, isTrue);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 3));
+    expect(probes, 2);
+    await tester.pump(const Duration(seconds: 1));
+    expect(status.offline, isFalse);
+    await status.refresh();
+    await tester.pump(const Duration(seconds: 2));
+    expect(probes, 5);
+    status.dispose();
+  });
+
   setUpAll(() async {
     await loadTestFonts();
     await loadOverviewFonts();
@@ -161,8 +183,9 @@ void main() {
       await tester.tap(find.byTooltip('History'));
       await tester.pumpAndSettle();
       expect(find.text('Available when you’re back online.'), findsOneWidget);
-      link.add(true);
+      await tester.tap(find.text('Offline · Retry'));
       await tester.pumpAndSettle();
+      expect(find.text('Offline · Retry'), findsNothing);
       expect(find.text('Available when you’re back online.'), findsNothing);
       expect(find.byType(BottomNav), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());

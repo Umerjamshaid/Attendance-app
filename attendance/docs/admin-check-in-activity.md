@@ -6,6 +6,18 @@ Each row contains a name (or the employee code) and the time the server received
 the check-in, displayed in the office's time zone. Opening the screen or
 pulling down refreshes the list.
 
+## Live banner recovery
+
+A live signal supplies an ID, not the employee details. The app checks the
+authorized office feed and retries unresolved signals after 1, 2, 4 and 8
+seconds. After those retries, up to 30 pending IDs stay in memory. A later
+successful refresh can still show a banner for a matching unread row once.
+Unrelated rows and initial inbox history do not trigger banners.
+
+Access denial, leaving the live session or switching offices discards pending
+IDs. This does not deliver background push notifications. The read marker
+remains local to the viewer and office, ordered by server timestamp and ID.
+
 ## Backend
 
 - `20261119090000_office_check_in_activity.sql` adds a bounded,

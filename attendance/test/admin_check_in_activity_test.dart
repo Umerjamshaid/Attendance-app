@@ -307,7 +307,20 @@ void main() {
         }
         await tester.pump(const Duration(minutes: 1));
         expect(backend.requests, hasLength(mode == 'exhausted' ? 6 : 2));
-        if (mode != 'disposed') feed.dispose();
+        if (mode != 'disposed') {
+          final received = <String>[];
+          feed.arrivals.listen((row) => received.add(row.id));
+          for (var i = 0; i < 2; i++) {
+            final refresh = feed.refresh();
+            backend.requests.last.complete([
+              _checkIn('unavailable', 'Recovered'),
+            ]);
+            await refresh;
+            await tester.pump();
+          }
+          expect(received, mode == 'exhausted' ? ['unavailable'] : isEmpty);
+          feed.dispose();
+        }
         await backend.signals.close();
       }
     },
