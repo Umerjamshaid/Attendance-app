@@ -396,6 +396,50 @@ void main() {
     );
   }
 
+  testWidgets(
+    'access filters combine with search and never include removed staff',
+    (tester) async {
+      final backend = _Backend();
+      backend.roster.add(
+        _sam.copyWith(id: 'EMP003', name: 'Sam Green', isRemoved: true),
+      );
+      await mount(
+        tester,
+        const EmployeeManagementScreen(),
+        auth: AuthProvider(backend: backend),
+      );
+      expect(find.byType(ListTile), findsNWidgets(2));
+      await tester.tap(find.text('Active'));
+      await tester.pumpAndSettle();
+      expect(find.text('Alice Johnson'), findsOneWidget);
+      expect(find.text('Sam Lee'), findsNothing);
+      await openSearch(tester);
+      await tester.enterText(find.byKey(_searchInput), 'sam');
+      await tester.pumpAndSettle();
+      expect(find.text('No employees found'), findsOneWidget);
+      await tester.tap(find.text('Paused'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sam Lee'), findsOneWidget);
+      expect(find.text('Sam Green'), findsNothing);
+      await tester.tap(find.text('Removed'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChoiceChip), findsNothing);
+      expect(find.text('Sam Green'), findsOneWidget);
+      expect(find.text('Sam Lee'), findsNothing);
+      await tester.tap(find.text('Current'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Clear search'));
+      await tester.pumpAndSettle();
+      expect(find.text('Alice Johnson'), findsNothing);
+      expect(find.text('Sam Lee'), findsOneWidget);
+      await tester.tap(find.text('All'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ListTile), findsNWidgets(2));
+      expect(backend.reads, 1);
+      expect(backend.writes, isEmpty);
+    },
+  );
+
   testWidgets('paused access can still be restored without a new invitation', (
     tester,
   ) async {
@@ -418,7 +462,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(backend.writes, [('EMP002', true)]);
     expect(backend.reinvites, isEmpty);
-    expect(find.textContaining('Paused'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(ListTile),
+        matching: find.textContaining('Paused'),
+      ),
+      findsNothing,
+    );
     expect(find.text('Sam Lee'), findsOneWidget);
   });
 
@@ -553,7 +603,10 @@ void main() {
     testWidgets('employee roster preview ${dark ? "dark" : "light"}', (
       tester,
     ) async {
-      final (auth, offices) = await officeSession(_Backend(), owner: true);
+      final backend = _Backend();
+      final (auth, offices) = await officeSession(backend, owner: true);
+      // Use initials here; the linked-avatar test covers signed photo URLs.
+      backend.roster = [_alice, _sam];
       await mount(
         tester,
         const EmployeeManagementScreen(),

@@ -14,6 +14,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/office_provider.dart';
 import '../../services/company_backend.dart';
 import '../../services/invite_email_activity.dart';
+import '../../widgets/admin/employee_discovery_bar.dart';
 import '../../widgets/admin/invite_email_meter.dart';
 import '../../widgets/office/office_role_sheet.dart';
 import '../../widgets/office/roster_photos.dart';
@@ -49,6 +50,7 @@ class _EmployeeManagementScreenState extends State<EmployeeManagementScreen>
   bool _busy = false;
   bool _searching = false;
   bool _removed = false;
+  EmployeeAccessFilter _access = EmployeeAccessFilter.all;
 
   @override
   void dispose() {
@@ -385,8 +387,15 @@ class _EmployeeManagementScreenState extends State<EmployeeManagementScreen>
     }
     final query = _search.text.toLowerCase().trim();
     final terms = query.split(RegExp(r'\s+'));
+    final access = _removed ? EmployeeAccessFilter.all : _access;
     final visible = snapshot.data!.where((employee) {
       if (employee.isRemoved != _removed) return false;
+      final matchesAccess = switch (access) {
+        EmployeeAccessFilter.all => true,
+        EmployeeAccessFilter.active => employee.isActive,
+        EmployeeAccessFilter.paused => !employee.isActive,
+      };
+      if (!matchesAccess) return false;
       if (query.isEmpty) return true;
       final text =
           '${employee.name} ${employee.id} ${employee.department} ${employee.email}'
@@ -397,42 +406,58 @@ class _EmployeeManagementScreenState extends State<EmployeeManagementScreen>
     return RefreshIndicator(
       onRefresh: _reload,
       child: ListView.separated(
-        key: PageStorageKey((_removed, _searching)),
+        key: PageStorageKey((_removed, _searching, access)),
         physics: const AlwaysScrollableScrollPhysics(),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-        itemCount: visible.isEmpty ? 1 : visible.length + 1,
+        itemCount: visible.length + 1,
         separatorBuilder: (_, _) => const Divider(height: 1, indent: 56),
         itemBuilder: (context, index) {
-          if (visible.isEmpty) {
-            return Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                query.isNotEmpty
-                    ? 'No employees found'
-                    : _removed
-                    ? 'No removed employees'
-                    : 'No employees yet',
-                textAlign: TextAlign.center,
-              ),
-            );
-          }
           if (index == 0) {
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
-              child: Semantics(
-                liveRegion: _searching,
-                child: Text(
-                  !_searching
-                      ? '${visible.length} ${visible.length == 1 ? 'employee' : 'employees'}'
-                      : query.isEmpty
-                      ? 'Search by name, ID, department or email'
-                      : '${visible.length} ${visible.length == 1 ? 'match' : 'matches'}',
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!_removed)
+                  EmployeeAccessChips(
+                    selected: _access,
+                    onChanged: (value) => setState(() => _access = value),
                   ),
-                ),
-              ),
+                if (visible.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      query.isNotEmpty
+                          ? 'No employees found'
+                          : _removed
+                          ? 'No removed employees'
+                          : switch (access) {
+                              EmployeeAccessFilter.all => 'No employees yet',
+                              EmployeeAccessFilter.active =>
+                                'No active employees',
+                              EmployeeAccessFilter.paused =>
+                                'No paused employees',
+                            },
+                      textAlign: TextAlign.center,
+                    ),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        !_searching
+                            ? '${visible.length} ${visible.length == 1 ? 'employee' : 'employees'}'
+                            : query.isEmpty
+                            ? 'Search by name, ID, department or email'
+                            : '${visible.length} ${visible.length == 1 ? 'match' : 'matches'}',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             );
           }
           final employee = withPhoto(visible[index - 1]);
