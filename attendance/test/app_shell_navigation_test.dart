@@ -140,6 +140,29 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('Admin tools shows audit events and clears them on demotion', (
+    tester,
+  ) async {
+    final fixture = await _mount(tester, admin: true);
+    await tester.tap(find.byTooltip('Admin'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Admin tools'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Audit log'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.textContaining('Restored access'), findsOneWidget);
+    expect(find.text('Changed check-in window'), findsOneWidget);
+    await tester.tap(find.byTooltip('Refresh audit log'));
+    await tester.pumpAndSettle();
+    fixture.backend.admin = false;
+    await fixture.auth.refreshSession();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Restored access'), findsNothing);
+    expect(find.text('Audit log unavailable for this office.'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('Admin tools opens the office report when supported', (
     tester,
   ) async {
@@ -165,10 +188,14 @@ void main() {
     );
     final context = tester.element(find.byType(Scaffold));
     var opened = false;
-    final sheet = showAdminActionsSheet(context, onReports: () => opened = true);
+    final sheet = showAdminActionsSheet(
+      context,
+      onReports: () => opened = true,
+    );
     await tester.pumpAndSettle();
     expect(find.text('Attendance reports'), findsOneWidget);
     expect(find.text('Manage employees'), findsNothing);
+    expect(find.text('Audit log'), findsNothing);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await sheet;

@@ -89,7 +89,11 @@ async function role(name, user) {
 async function value(sql) { return (await db.query(sql)).rows[0].value; }
 async function denied(sql) { await assert.rejects(db.exec(sql)); }
 const activity = (office) => `select * from public.office_check_in_activity('${office}')`;
+const audit = (office) => `select * from public.office_admin_log('${office}') as event`;
+await role('anon');
+await denied(audit(company));
 await role('authenticated', employee);
+await denied(audit(company));
 const media = (name, metadata) => `insert into storage.objects(bucket_id,name,metadata) values ('profile-media','${employee}/${name}','${JSON.stringify(metadata)}'::jsonb)`;
 // Authorization probes roll back; their request length can include multipart overhead.
 await db.exec(`begin; ${media('avatar-probe.png', { contentLength: 5243392, mimetype: 'image/png' })}; rollback;`);
@@ -229,6 +233,30 @@ assert.equal(await value('select count(*)::int as value from public.check_ins'),
 assert.equal(await value('select public.current_employee() as value'), null);
 await role('service_role');
 await db.exec(`select public.set_employee_active('${admin}','EMP001',true)`);
+await db.exec(`select public.set_employee_active('${admin}','EMP001',true)`);
+await denied(audit(company));
+await role('authenticated', admin);
+await denied(audit(otherCompany));
+await denied('select * from attendance_internal.office_admin_events');
+await denied(`select public.set_employee_active('${admin}','${company}','EMP001',false)`);
+const events = async () => (await db.query(audit(company))).rows.map(row => row.event);
+const initialEvents = await events();
+assert.deepEqual(initialEvents.map(e => [e.action, e.actor_code, e.target_code]), [
+  ['access_restored', 'ADMIN', 'EMP001'],
+  ['access_paused', 'ADMIN', 'EMP001'],
+  ['window_changed', 'ADMIN', null],
+]);
+assert.deepEqual(Object.keys(initialEvents[0]).sort(),
+  ['action', 'actor_code', 'occurred_at', 'office_timezone', 'target_code']);
+await db.exec('begin');
+for (let i = 0; i < 52; i++) {
+  await db.exec(`select public.update_office_fields('${company}',p_name=>'Rename ${i}')`);
+}
+assert.equal((await events()).length, 50);
+assert.equal((await events())[0].action, 'office_renamed');
+await db.exec('rollback');
+assert.deepEqual(await events(), initialEvents);
+console.log('PASS: bounded, office-scoped audit with verified actors, no-ops and rollback');
 
 await role('postgres');
 const oldPhoto = `${company}/${employee}/orphan`;
@@ -251,6 +279,8 @@ await db.exec(`insert into public.memberships(user_id,organization_id,employee_c
 await role('authenticated', admin);
 assert.equal((await db.query('select * from public.my_offices()')).rows.length, 2);
 assert.equal((await value(`select public.switch_office('${otherCompany}') as value`)).role, 'employee');
+await denied(audit(company));
+await denied(audit(otherCompany));
 assert.equal(await value('select count(*)::int as value from public.check_ins'), 0, 'old office attendance is hidden after switching');
 assert.equal(await value('select count(*)::int as value from public.attendance_evidence'), 0);
 assert.equal((await db.query(`select * from public.company_employees('${otherCompany}')`)).rows.length, 0, 'an admin in A is not an admin in B');
@@ -284,6 +314,9 @@ await value(`select public.switch_office('${company}') as value`);
 await denied(`select public.set_office_role('${company}','${admin}','employee')`);
 await role('authenticated', admin);
 await db.exec(`select public.set_office_role('${company}','${employee}','employee')`);
+assert.deepEqual((await events()).slice(0, 2).map(e => e.action), ['role_revoked', 'role_granted']);
+await role('authenticated', employee);
+await denied(audit(company));
 await role('service_role');
 await denied(`select public.set_employee_active('${admin}','${created}','ADMIN001',false)`);
 
@@ -348,6 +381,7 @@ await db.exec(`insert into storage.objects(bucket_id,name) values('office-logos'
 await role('authenticated', admin);
 await value(`select public.switch_office('${created}') as value`);
 assert.deepEqual((await db.query(activity(created))).rows, []);
+await denied(audit(company)); // Even an admin of both must switch first.
 await assert.rejects(db.exec(activity(company)), /office_admin_required/,
   'being an admin of both offices does not bypass active-office scope');
 await db.exec(`select public.update_office('${created}','Renamed office','${created}/logo.png')`);
@@ -357,6 +391,9 @@ await db.exec(`select public.update_office_fields('${created}',p_change_logo=>tr
 assert.equal(await value(`select logo_path as value from public.organizations where id='${created}'`), null);
 assert.equal(await value(`select name as value from public.organizations where id='${created}'`), 'Concurrent rename');
 await db.exec(`select public.update_office_fields('${created}',p_change_logo=>true,p_logo=>'${created}/logo.png')`);
+const branding = (await db.query(audit(created))).rows.map(row => row.event);
+assert.deepEqual(branding.slice(0, 3).map(e => e.action), ['logo_changed', 'logo_changed', 'office_renamed']);
+assert.ok(branding.every(e => e.actor_code === 'ADMIN001' && e.target_code === null));
 await denied(`select public.update_office_fields('${otherCompany}',p_name=>'Stolen')`);
 await denied(`select public.update_office('${created}','Renamed office','${otherCompany}/logo.png')`);
 await role('service_role');
@@ -478,6 +515,7 @@ await denied(remove(company, 'ADMIN'));
 await assert.rejects(db.exec(reinvite(company, 'EMP001')), /employee_not_removed/);
 await db.exec(remove(company, 'EMP001'));
 await db.exec(remove(company, 'EMP001'));
+assert.equal((await events()).filter(e => e.action === 'employee_removed').length, 1);
 const removedEmployee = (await db.query(`select * from public.company_employees('${company}')`)).rows
   .map((row) => row.company_employees).find((row) => row.id === 'EMP001');
 assert.equal(removedEmployee.isRemoved, true);
@@ -506,6 +544,11 @@ await value(`select public.switch_office('${company}') as value`);
 assert.equal((await value(`select public.current_employee('${company}') as value`)).id, 'EMP001');
 assert.equal(await value(`select id as value from public.memberships where organization_id='${company}' and user_id='${employee}'`), originalMembership);
 assert.equal(await value(`select id as value from public.check_ins where id='${before.id}'`), before.id);
+await role('authenticated', admin);
+const rejoined = (await events())[0];
+assert.deepEqual([rejoined.action, rejoined.actor_code, rejoined.target_code],
+  ['employee_rejoined', 'EMP001', 'EMP001']);
+await role('authenticated', employee);
 await db.exec('reset role');
 // Exercise the Phase 1 API with actual roles and keep the existing restore fixture unchanged.
 await db.exec('begin');

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Admin tools now includes an office audit log for access, roles, removals,
+  rejoining, office branding and check-in window changes. Requires the Phase
+  6.5 migration; no historical events are inferred.
+
 - Filter current employees by Active or Paused access while searching. Removed
   employees stay in their own list.
 - Choose Buzz in Appearance for neutral light and dark themes with blue accents.

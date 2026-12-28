@@ -8,8 +8,9 @@ Future<void> showAdminActionsSheet(
   BuildContext context, {
   VoidCallback? onEmployees,
   VoidCallback? onReports,
+  VoidCallback? onAudit,
 }) async {
-  if (onEmployees == null && onReports == null) return;
+  if (onEmployees == null && onReports == null && onAudit == null) return;
   final action = await showModalBottomSheet<VoidCallback>(
     context: context,
     useSafeArea: true,
@@ -42,6 +43,13 @@ Future<void> showAdminActionsSheet(
                 title: 'Attendance reports',
                 subtitle: 'Export your office records',
                 onTap: () => Navigator.pop(sheet, onReports),
+              ),
+            if (onAudit != null)
+              ProfileMenuItem(
+                icon: AppIcons.history,
+                title: 'Audit log',
+                subtitle: 'Access, roles and office settings',
+                onTap: () => Navigator.pop(sheet, onAudit),
               ),
           ],
         ),

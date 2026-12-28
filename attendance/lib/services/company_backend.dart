@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import '../models/attendance_record_model.dart';
 import '../models/attendance_report.dart';
 import '../models/employees_model.dart';
+import '../models/office_admin_event.dart';
 import '../models/office_check_in_activity.dart';
 import '../models/office_model.dart';
 import '../models/office_plan_usage.dart';
@@ -73,6 +74,10 @@ abstract class CompanyBackend {
   Future<void> saveOfficeGeofence(OfficeGeofence? fence) async =>
       throw const CompanyException('Check-in area settings are unavailable.');
   OfficeWorkService? get officeWork => null;
+  bool get supportsAdminLog => false;
+  Future<List<OfficeAdminEvent>> adminLog() async =>
+      throw const CompanyException('The audit log is unavailable.');
+
   bool get supportsAttendanceReports => false;
   Future<DateTime?> attendanceReportToday() async => null;
   Future<AttendanceReport> attendanceReport(DateTime start, DateTime end, {String? employee}) async =>

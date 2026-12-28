@@ -11,6 +11,7 @@ import '../config/backend_config.dart';
 import '../models/attendance_record_model.dart';
 import '../models/attendance_report.dart';
 import '../models/employees_model.dart';
+import '../models/office_admin_event.dart';
 import '../models/office_check_in_activity.dart';
 import '../models/office_model.dart';
 import '../models/office_plan_usage.dart';
@@ -701,6 +702,44 @@ class SupabaseCompanyBackend extends CompanyBackend {
       records.addAll(rows.map(_record));
       if (rows.length < 1000) return records;
     }
+  });
+
+  @override
+  bool get supportsAdminLog => _officeId != null;
+
+  @override
+  Future<List<OfficeAdminEvent>> adminLog() => _guard(() async {
+    final List rows;
+    try {
+      rows = await _rpc(
+        'office_admin_log',
+        params: {'p_organization': _office},
+      ) as List;
+    } on PostgrestException catch (error) {
+      if (error.code == '42501') {
+        throw const CompanyAccessException(
+          'Only active admins can view this office’s audit log.',
+        );
+      }
+      if (error.code == 'PGRST202') {
+        throw const CompanyException(
+          'The audit log is not set up on this server yet.',
+        );
+      }
+      rethrow;
+    }
+    return [
+      for (final row in rows.cast<Map<String, dynamic>>())
+        OfficeAdminEvent(
+          action: row['action'] as String,
+          actorCode: row['actor_code'] as String?,
+          targetCode: row['target_code'] as String?,
+          occurredAt: tz.TZDateTime.from(
+            DateTime.parse(row['occurred_at'] as String),
+            tz.getLocation(row['office_timezone'] as String),
+          ),
+        ),
+    ];
   });
 
   @override
