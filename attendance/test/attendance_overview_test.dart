@@ -10,7 +10,9 @@ import 'package:attendance/services/attendance_service.dart';
 import 'package:attendance/services/preview_company_backend.dart';
 import 'package:attendance/widgets/home/attendance_button.dart';
 import 'package:attendance/widgets/home/attendance_summary_card.dart';
+import 'package:attendance/widgets/home/today_clocks.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -23,6 +25,13 @@ void main() {
   setUpAll(() async {
     await loadTestFonts();
     await loadOverviewFonts();
+    await (FontLoader('packages/tabler_icons_plus/tabler-icons-filled')
+          ..addFont(
+            rootBundle.load(
+              'packages/tabler_icons_plus/lib/fonts/tabler-icons-filled.ttf',
+            ),
+          ))
+        .load();
   });
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -84,9 +93,15 @@ void main() {
             ChangeNotifierProvider.value(value: auth),
             ChangeNotifierProvider.value(value: history),
           ],
-          child: _app(brightness, const HistoryScreen()),
+          child: _app(
+            brightness,
+            const HistoryScreen(),
+            palette: AppPalette.buzz,
+          ),
         ),
       );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Statistics'));
       await tester.pumpAndSettle();
       _expectOverview();
       // Three submissions on two days must not lower the recorded-day rate.
@@ -94,7 +109,7 @@ void main() {
       expect(history.presentCount, 2);
       expect(find.text('100%'), findsOneWidget);
       await expectLater(
-        find.byType(HistoryScreen),
+        find.byType(BottomSheet),
         matchesGoldenFile('goldens/history_overview_${brightness.name}.png'),
       );
       for (final size in [const Size(320, 560), const Size(800, 500)]) {
@@ -133,10 +148,7 @@ void main() {
               ),
               ChangeNotifierProvider.value(value: profile),
             ],
-            child: _app(
-              Brightness.light,
-              AttendanceScreen(employee: employee),
-            ),
+            child: _app(Brightness.light, AttendanceScreen(employee: employee)),
           ),
         );
         // The idle check-in halo keeps scheduling frames in company mode.
@@ -183,6 +195,46 @@ void main() {
     );
   }
 
+  testWidgets('Home clocks use only present records for this office day', (
+    tester,
+  ) async {
+    _setView(tester, const Size(390, 300));
+    final today = DateTime.utc(2026, 12, 29);
+    await tester.pumpWidget(
+      _app(
+        Brightness.light,
+        Scaffold(
+          body: TodayClocks(
+            today: today,
+            unavailable: false,
+            records: [
+              for (final hour in [17, 9, -1, 18, 12])
+                AttendanceRecord(
+                  id: '$hour',
+                  userId: 'sample',
+                  isPresent: hour != 18,
+                  timestamp: today.add(Duration(hours: hour)),
+                  device: 'Phone',
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('09:00'), findsOneWidget);
+    expect(find.text('17:00'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+    await expectLater(
+      find.byType(Scaffold),
+      matchesGoldenFile('goldens/home_clocks.png'),
+    );
+    tester.view.physicalSize = const Size(320, 560);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Home summary respects reduced motion and loading placeholders', (
     tester,
   ) async {
@@ -222,8 +274,10 @@ void _setView(WidgetTester tester, Size size) {
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 }
 
-Widget _app(Brightness brightness, Widget home) {
-  final theme = brightness == Brightness.dark
+Widget _app(Brightness brightness, Widget home, {AppPalette? palette}) {
+  final theme = palette != null
+      ? AppTheme.forPalette(palette, brightness)
+      : brightness == Brightness.dark
       ? AppTheme.darkTheme
       : AppTheme.theme;
   return MaterialApp(
@@ -243,7 +297,7 @@ void _expectOverview() {
     'Days present',
     'Days absent',
   ]) {
-    expect(find.text(label), findsOneWidget);
+    expect(find.text(label, skipOffstage: false), findsOneWidget);
   }
   expect(find.text('Check-in activity'), findsNothing);
 }

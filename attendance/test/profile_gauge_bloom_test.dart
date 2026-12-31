@@ -154,6 +154,28 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('Buzz dark keeps tick marks visible against a white dial', (
+    tester,
+  ) async {
+    await mount(
+      tester,
+      Theme(
+        data: AppTheme.forPalette(AppPalette.buzz, Brightness.dark),
+        child: const ColoredBox(
+          key: ValueKey('buzz-dial'),
+          color: Colors.black,
+          child: AttendanceScoreGauge(progress: .64, label: 'Attendance'),
+        ),
+      ),
+      dark: true,
+      reduced: true,
+    );
+    await expectLater(
+      find.byKey(const ValueKey('buzz-dial')),
+      matchesGoldenFile('goldens/buzz_dark_gauge.png'),
+    );
+  });
+
   testWidgets(
     'the package gauge animates data changes and clamps invalid data',
     (tester) async {

@@ -203,9 +203,18 @@ class _EmployeeCheckInsSheetState extends State<_EmployeeCheckInsSheet> {
                 ),
               ),
               actions: [
-                if (reportSaveSupported && widget.backend.supportsAttendanceReports && widget.employee.authUserId != null)
-                  IconButton(tooltip: 'Export employee report', icon: const Icon(AppIcons.download),
-                    onPressed: () => showAttendanceReport(context, widget.backend, employee: widget.employee)),
+                if (reportSaveSupported &&
+                    widget.backend.supportsAttendanceReports &&
+                    widget.employee.authUserId != null)
+                  IconButton(
+                    tooltip: 'Export employee report',
+                    icon: const Icon(AppIcons.download),
+                    onPressed: () => showAttendanceReport(
+                      context,
+                      widget.backend,
+                      employee: widget.employee,
+                    ),
+                  ),
                 IconButton(
                   tooltip: 'Refresh check-in logs',
                   style: IconButton.styleFrom(fixedSize: const Size.square(48)),
@@ -460,7 +469,7 @@ class _LogRow extends StatelessWidget {
                 record.isPresent ? AppIcons.circleCheck : AppIcons.circleX,
                 size: 20,
                 color: record.isPresent
-                    ? context.attendancePresent
+                    ? context.colors.onSurfaceVariant
                     : context.attendanceAbsent,
               ),
               const SizedBox(width: 20),

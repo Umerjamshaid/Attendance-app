@@ -143,14 +143,16 @@ class _LoginScreenState extends State<LoginScreen>
 
   @override
   Widget build(BuildContext context) {
-    final theme = utilitySurfaceThemeData(AppTheme.darkTheme);
+    final theme = utilitySurfaceThemeData(
+      AppTheme.forPalette(AppPalette.buzz, Brightness.dark),
+    );
     final colors = theme.colorScheme;
     return AutofillGroup(
       child: Theme(
         data: theme.copyWith(
           inputDecorationTheme: theme.inputDecorationTheme.copyWith(
             filled: true,
-            fillColor: const Color(0xff252b22),
+            fillColor: colors.surfaceContainer,
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(18),
               borderSide: BorderSide(color: colors.primary, width: 1.6),

@@ -12,7 +12,7 @@ class ThemeProvider extends ChangeNotifier {
   final LocalStorageService _storage;
   late final Future<void> ready;
   ThemeMode _mode = ThemeMode.system;
-  AppPalette _palette = AppPalette.olive;
+  AppPalette _palette = AppPalette.buzz;
   bool _busy = true;
   bool _disposed = false;
 
@@ -30,7 +30,7 @@ class ThemeProvider extends ChangeNotifier {
       final palette = await _storage.getThemePalette();
       _palette = AppPalette.values.firstWhere(
         (value) => value.name == palette,
-        orElse: () => AppPalette.olive,
+        orElse: () => AppPalette.buzz,
       );
     } catch (_) {
       // Keep defaults for any appearance preference we could not read.

@@ -47,7 +47,7 @@ class SignInBackdrop extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(
         statusBarColor: Colors.transparent,
-        systemNavigationBarColor: const Color(0xff181d11),
+        systemNavigationBarColor: Colors.black,
         systemNavigationBarIconBrightness: Brightness.light,
       ),
       child: Stack(
@@ -55,7 +55,35 @@ class SignInBackdrop extends StatelessWidget {
         children: [
           IgnorePointer(
             child: ExcludeSemantics(
-              child: RepaintBoundary(child: const AfterglowArt()),
+              // Map the signed file's warm stops to Buzz silver, blue and ink.
+              // Use the same transform for the reduced-motion still.
+              child: const RepaintBoundary(
+                child: ColorFiltered(
+                  colorFilter: ColorFilter.matrix([
+                    -.63,
+                    .03,
+                    1.98,
+                    0,
+                    -19,
+                    .33,
+                    -.48,
+                    1.44,
+                    0,
+                    -18,
+                    1.53,
+                    -1.28,
+                    .95,
+                    0,
+                    -14,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                  ]),
+                  child: AfterglowArt(),
+                ),
+              ),
             ),
           ),
           const IgnorePointer(
@@ -65,11 +93,11 @@ class SignInBackdrop extends StatelessWidget {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Color(0x00111710),
-                    Color(0xc0111710),
-                    Color(0xff111710),
+                    Color(0x00000000),
+                    Color(0x88000000),
+                    Color(0xff000000),
                   ],
-                  stops: [0.13, 0.39, 0.95],
+                  stops: [0.24, 0.4, 0.68],
                 ),
               ),
             ),

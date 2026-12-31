@@ -47,7 +47,7 @@ void main() {
           home: Scaffold(
             body: Builder(
               builder: (context) => TextButton(
-                  onPressed: () => showProfileOptions(context, auth.currentUser!),
+                onPressed: () => showProfileOptions(context, auth.currentUser!),
                 child: const Text('Edit profile'),
               ),
             ),
@@ -107,7 +107,7 @@ void main() {
       final provider = ThemeProvider();
       addTearDown(provider.dispose);
       await provider.ready;
-      expect(provider.palette, AppPalette.olive);
+      expect(provider.palette, AppPalette.buzz);
       expect(provider.mode, ThemeMode.dark);
 
       for (final palette in AppPalette.values.reversed) {
@@ -168,7 +168,13 @@ void main() {
     final previewDark = find.descendant(of: sheet, matching: find.text('Dark'));
     await tester.tap(previewDark);
     await tester.pumpAndSettle();
-    expect(tester.widget<Text>(checkIn).style!.color, const Color(0xFF252B17));
+    expect(
+      tester.widget<Text>(checkIn).style!.color,
+      AppTheme.forPalette(
+        AppPalette.buzz,
+        Brightness.dark,
+      ).colorScheme.onPrimary,
+    );
     expect(Theme.of(tester.element(appearance)).brightness, Brightness.light);
     Navigator.of(tester.element(sheet)).pop();
     await tester.pumpAndSettle();

@@ -2,7 +2,6 @@ import 'package:attendance/config/app_icons.dart';
 import 'package:attendance/config/app_theme.dart';
 import 'package:attendance/config/ui_tokens.dart';
 import 'package:attendance/models/attendance_record_model.dart';
-import 'package:attendance/widgets/history/state_chip.dart';
 import 'package:attendance/widgets/user-profile/profile_section_card.dart';
 import 'package:flutter/material.dart';
 
@@ -46,14 +45,8 @@ class CompactAttendanceCard extends StatelessWidget {
 
   /// Optional tap handler; when set the card shows ink ripple feedback.
   final VoidCallback? onTap;
-  final bool grouped;
 
-  const CompactAttendanceCard({
-    super.key,
-    required this.record,
-    this.onTap,
-    this.grouped = false,
-  });
+  const CompactAttendanceCard({super.key, required this.record, this.onTap});
 
   static String _formatTime(DateTime dt) {
     final hour = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
@@ -65,109 +58,103 @@ class CompactAttendanceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final isPresent = record.isPresent;
-    final color = isPresent
-        ? context.attendancePresent
-        : context.attendanceAbsent;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final time = _formatTime(record.timestamp);
-    final title = isPresent ? 'Present' : 'Absent';
-    final device = record.device.isEmpty || record.device == 'unknown'
-        ? 'Mobile App'
-        : record.device;
-    final radius = BorderRadius.circular(ProfileUi.cardRadius);
 
-    final content = Semantics(
-      container: true,
-      button: onTap != null,
-      label: '$title, $time, $device${isPresent ? ', verified' : ''}',
-      excludeSemantics: true,
-      child: Material(
-        color: grouped ? Colors.transparent : c.surfaceContainerLow,
-        shape: grouped
-            ? null
-            : RoundedRectangleBorder(
-                borderRadius: radius,
-                side: BorderSide(color: c.outlineVariant),
+    final time = _formatTime(record.timestamp);
+    final title = isPresent ? 'Check-in' : 'Absent';
+    final device = record.device.isEmpty || record.device == 'unknown'
+        ? 'Mobile app'
+        : record.device;
+    final large = MediaQuery.textScalerOf(context).scale(14) > 19;
+    final clock = Text.rich(
+      TextSpan(
+        text: time.split(' ').first,
+        children: [
+          TextSpan(
+            text: (large ? ' ' : '\n') + time.split(' ').last,
+            style: ProfileUi.small(context).copyWith(color: c.onSurfaceVariant),
+          ),
+        ],
+      ),
+      style: AppTypography.style(
+        fontSize: 16,
+        height: 1.25,
+        fontWeight: FontWeight.w600,
+        color: c.onSurface,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+    final card = Material(
+      color: c.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(ProfileUi.cardRadius),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 18,
+                backgroundColor: c.surfaceContainer,
+                child: Icon(
+                  isPresent ? AppIcons.circleCheck : AppIcons.circleX,
+                  size: 20,
+                  color: isPresent ? c.onSurface : c.error,
+                ),
               ),
-        clipBehavior: grouped ? Clip.none : Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: grouped
-                ? const EdgeInsets.symmetric(
-                    horizontal: ProfileUi.rowInset,
-                    vertical: 12,
-                  )
-                : const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: isDark ? 0.22 : 0.12),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(
-                    isPresent ? AppIcons.circleCheck : AppIcons.circleX,
-                    size: 22,
-                    color: color,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        title,
-                        style: AppTypography.style(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: c.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        device,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: ProfileUi.caption(context),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  mainAxisSize: MainAxisSize.min,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      time,
-                      style: AppTypography.style(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: c.onSurface,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
+                      title,
+                      style: ProfileUi.body(context, weight: FontWeight.w600),
                     ),
-                    const SizedBox(height: 4),
-                    StatChip(
-                      label: isPresent ? 'Verified' : 'Missed',
-                      color: color,
-                      dense: true,
+                    Text(
+                      device,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: ProfileUi.caption(context),
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
     );
-
-    if (grouped) return content;
-    return Padding(padding: const EdgeInsets.only(bottom: 12), child: content);
+    return Semantics(
+      container: true,
+      button: onTap != null,
+      onTap: onTap,
+      label: '${isPresent ? 'Present' : 'Absent'}, $time, $device',
+      excludeSemantics: true,
+      child: large
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [clock, const SizedBox(height: 6), card],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 68,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(top: 12, end: 8),
+                    child: FittedBox(
+                      alignment: AlignmentDirectional.centerStart,
+                      fit: BoxFit.scaleDown,
+                      child: clock,
+                    ),
+                  ),
+                ),
+                Expanded(child: card),
+              ],
+            ),
+    );
   }
 }

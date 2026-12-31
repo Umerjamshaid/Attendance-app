@@ -21,29 +21,78 @@ void main() {
   });
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('rhythm filters recorded days and tapping again clears', (
+  testWidgets('date strip selects an office day, shows empty days and clears', (
     tester,
   ) async {
-    await _mount(tester);
+    await _mount(tester, reducedMotion: true);
+    Finder day(int d) => find.byKey(
+      ValueKey('agenda-day:${DateTime.utc(2026, 11, d).toIso8601String()}'),
+    );
     List<AttendanceGroup> groups() =>
         tester.widget<HistorySubgroups>(find.byType(HistorySubgroups)).groups;
-    final count = groups().length;
-    expect(find.text('Attendance rhythm'), findsNothing);
-    await tester.tap(find.text('Show heatmap'));
+    final initial = groups().length;
+    expect(find.text('Check-in'), findsWidgets);
+    expect(find.text('Present'), findsNothing);
+    await tester.tap(day(5));
     await tester.pumpAndSettle();
-    final day = find.bySemanticsLabel(RegExp('November 4, 2026: Present'));
-    await tester.ensureVisible(day);
-    await tester.tap(day);
+    expect(groups().single.day, DateTime.utc(2026, 11, 5));
+    await tester.tap(day(6));
     await tester.pumpAndSettle();
-    expect(groups().single.day, DateTime.utc(2026, 11, 4));
-    expect(find.byTooltip('Clear date filter'), findsOneWidget);
-    await tester.tap(day);
+    expect(groups(), isEmpty);
+    expect(find.text('No records on this date'), findsOneWidget);
+    await tester.tap(day(6));
     await tester.pumpAndSettle();
-    expect(groups(), hasLength(count));
-    await tester.tap(find.text('Hide heatmap'));
-    await tester.pumpAndSettle();
-    expect(find.text('Attendance rhythm'), findsNothing);
+    expect(groups(), hasLength(initial));
   });
+
+  testWidgets(
+    'statistics compares office weeks without changing the timeline',
+    (tester) async {
+      await _mount(tester);
+      final count = tester
+          .widget<HistorySubgroups>(find.byType(HistorySubgroups))
+          .groups
+          .length;
+      expect(find.text('Show heatmap'), findsNothing);
+      await tester.tap(find.byTooltip('Statistics'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nov 2 – Nov 8, 2026'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Nov 4: 1 check-in, previous week: 0'),
+        findsOneWidget,
+      );
+      const comparison = 'Nov 4: 1 check-in, previous week: 0';
+      await tester.tap(find.bySemanticsLabel(comparison));
+      await tester.pumpAndSettle();
+      expect(find.text(comparison), findsOneWidget);
+      expect(
+        tester
+            .widget<IconButton>(
+              find.byWidgetPredicate(
+                (item) => item is IconButton && item.tooltip == 'Next week',
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.byTooltip('Previous week'));
+      await tester.pumpAndSettle();
+      expect(find.text('Oct 26 – Nov 1, 2026'), findsOneWidget);
+      expect(find.text(comparison), findsNothing);
+      await tester.tap(find.byTooltip('Next week'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nov 2 – Nov 8, 2026'), findsOneWidget);
+      await tester.tap(find.byTooltip('Check-in replay'));
+      await tester.pumpAndSettle();
+      expect(find.text('Check-in replay'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<HistorySubgroups>(find.byType(HistorySubgroups)).groups,
+        hasLength(count),
+      );
+    },
+  );
 
   testWidgets(
     'month browsing filters full dates and clearing restores history',
@@ -74,8 +123,16 @@ void main() {
       expect(find.byType(BottomSheet), findsNothing);
       expect(groups().map((group) => group.day), [_selected]);
       expect(groups().single.records, hasLength(2));
+      await tester.tap(find.byTooltip('Statistics'));
+      await tester.pumpAndSettle();
       expect(find.text('Overall rate'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Oct 1: 2 check-ins, previous week: 0'),
+        findsOneWidget,
+      );
       expect(find.byTooltip('Check-in replay'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close statistics'));
+      await tester.pumpAndSettle();
 
       await _open(tester);
       expect(find.text('October 2026'), findsOneWidget);

@@ -1,4 +1,5 @@
 import 'package:attendance/widgets/app_toast.dart';
+import 'package:attendance/widgets/home/today_clocks.dart';
 import 'package:attendance/config/ui_tokens.dart';
 import 'package:attendance/config/app_icons.dart';
 
@@ -417,6 +418,11 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                         ),
                       ),
                       const SizedBox(height: 8),
+                      TodayClocks(
+                        records: historyProvider.records,
+                        today: historyProvider.today,
+                        unavailable: historyLoading || historyProvider.error != null,
+                      ),
                       CheckInStatusCard(
                         isCheckedIn: isCheckedIn,
                         checkInTime: attendanceProvider.checkInTime.isNotEmpty

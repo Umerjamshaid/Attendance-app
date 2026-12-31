@@ -37,6 +37,7 @@ class AppShellState extends State<AppShell> {
   bool _roleJumpPending = false;
   bool _wasBackgrounded = false;
   bool _wasOffline = false;
+  int? _lastRecovery;
   Future<void>? _refreshFuture;
   late final AppLifecycleListener _lifecycle;
   @override
@@ -48,8 +49,12 @@ class AppShellState extends State<AppShell> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final offline = context.watch<NetworkStatus?>()?.offline ?? false;
-    if (_wasOffline && !offline) unawaited(_refresh());
+    final network = context.watch<NetworkStatus?>();
+    final offline = network?.offline ?? false;
+    final recovered =
+        _lastRecovery != null && _lastRecovery != network?.recoveries;
+    _lastRecovery = network?.recoveries;
+    if (!offline && (_wasOffline || recovered)) unawaited(_refresh());
     _wasOffline = offline;
     final isAdmin = context.watch<AuthProvider>().currentUser?.isAdmin;
     if (isAdmin == null) return;
@@ -84,6 +89,9 @@ class AppShellState extends State<AppShell> {
       return;
     }
     setState(() => _currentIndex = index);
+    if (!_wasOffline && auth.isPublicBuild && !auth.isPreview && index == 1) {
+      unawaited(context.read<AttendanceHistoryProvider>().loadHistory(user.id));
+    }
     if (!_wasOffline && auth.isPublicBuild && user.isAdmin && index == 2) {
       context.read<AdminProvider>().loadDashboard();
     }

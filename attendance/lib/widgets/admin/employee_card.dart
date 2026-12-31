@@ -116,9 +116,6 @@ class EmployeeCard extends StatelessWidget {
         ? 'Unnamed employee'
         : employee.name.trim();
     final isPresent = data.isPresent;
-    final statusColor = isPresent
-        ? context.attendancePresent
-        : context.colors.onSurfaceVariant;
     final roleLine = _roleLine;
 
     return Material(
@@ -254,7 +251,7 @@ class EmployeeCard extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: ProfileUi.caption(
                                 context,
-                                color: statusColor,
+                                color: context.colors.onSurfaceVariant,
                                 weight: FontWeight.w600,
                               ),
                             ),
@@ -262,7 +259,19 @@ class EmployeeCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      _StatusPill(isPresent: isPresent, checkInLog: checkInLog),
+                      Icon(
+                        isPresent
+                            ? AppIcons.circleCheck
+                            : checkInLog
+                            ? AppIcons.clock
+                            : AppIcons.circleX,
+                        color: context.colors.onSurfaceVariant,
+                        semanticLabel: isPresent
+                            ? 'Checked in'
+                            : checkInLog
+                            ? 'Not yet'
+                            : 'Absent',
+                      ),
                     ],
                   ),
                 ),
@@ -275,39 +284,6 @@ class EmployeeCard extends StatelessWidget {
   }
 }
 
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.isPresent, this.checkInLog = false});
-
-  final bool isPresent;
-  final bool checkInLog;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = isPresent
-        ? context.attendancePresent
-        : context.colors.onSurfaceVariant;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        checkInLog
-            ? (isPresent ? 'Checked in' : 'Not yet')
-            : (isPresent ? 'Present' : 'Absent'),
-        style: AppTypography.style(
-          fontSize: 11,
-          height: 1.2,
-          fontWeight: FontWeight.w600,
-          color: color,
-        ),
-      ),
-    );
-  }
-}
-
-/// Totals for one employee. Replaces the old "Detailed Analytics" dialog.
 class _EmployeeDetailsSheet extends StatelessWidget {
   const _EmployeeDetailsSheet({
     required this.employee,

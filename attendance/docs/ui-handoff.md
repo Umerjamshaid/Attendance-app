@@ -517,22 +517,51 @@ session routing are unchanged in this checkpoint.
   [Material type roles](https://developer.android.com/codelabs/m3-design-theming),
   and [Flutter large-font support](https://docs.flutter.dev/ui/accessibility/ui-design-and-styling).
 
-## History Calendar
+## Privacy and Security
 
-- The calendar action opens a month sheet beside Check-in Replay. A dot means
-  that date has a stored record, not that attendance was expected. Selecting it
-  filters the pinned groups; the removable date chip restores all records.
-- The calendar uses the office's date and full date keys. The selected tag
-  draws on Portal Labs Tag Selection, using a native Flutter chip for focus,
-  semantics and tap feedback. Month paging uses direction-aware controls;
-  the sheet and divider respect reduced motion.
-- The existing overview, Replay, office-scoped fetch and floating dock inset
-  stay in place. Schedules, streaks, rates and absence rules are unchanged.
+- Open Settings > Account & security > Privacy & security. Camera and
+  location status are read here and refreshed on resume. Opening the page
+  does not request either permission. Use Open system settings to change them.
+- Keep the policy answers readable offline. Evidence retention is set by
+  the office plan, not a universal 90-day promise.
+
+## History Calendar and Statistics
+
+- Choose a day from the timeline or month calendar. Tap the selected day
+  again or use All dates to return to the full timeline. The day keys use
+  office dates. A calendar dot means there is a record, not a scheduled shift.
+- History and Admin use neutral checkmarks rather than repeating a green
+  Present label. A missing check-in is distinct from a recorded absence.
+- Statistics uses `fl_chart` for the weekly bars and monthly ring. Tap a day
+  to inspect both counts, including zeroes. Changing weeks clears the selection.
+  Each pair compares check-ins on the same
+  weekday in two consecutive weeks, starting Monday. Multiple check-ins count
+  separately here; the overview still uses the provider's recorded-day totals.
+  Empty dates are not absences. Use the clock in the sheet for Check-in Replay.
+- Buzz is the fallback palette, not an override for saved preferences.
+  Portal Labs 0.38 hardcodes white ticks; the profile gauge draws its own
+  contrasting marks over the same arc.
+- A failed health probe is retried but doesn't lock the app. A link-loss
+  event is rechecked after 400 ms to avoid flashing offline during handoffs.
+  Concurrent requests share a check. Retries are staggered and capped at
+  30 seconds. A successful retry refreshes the signed-in office without
+  retrying the original write.
+- Reopening History uses the last successful read for at most two minutes
+  within the same office day. This includes empty results. Pull to refresh
+  bypasses the freshness window; the cache stays in the office provider.
 
 ## Afterglow Sign-in
 
 - Sign-in stays dark and full-bleed without changing the user's theme after
   sign-in. The native splash and launch gate are unchanged.
+- The signed animation and reduced-motion still share a silver/blue Buzz
+  color filter. The editable six-second design in `tool/rive/afterglow` is
+  a separate CLI project, not the bundled binary. Preview it locally with
+  `rive tool/rive/afterglow --screenshot --advance=2`. Before replacing the
+  signed asset, export it locally, check the artboard name (the script project
+  uses `main`), remove the warm-to-blue filter, match the still, and test the
+  native runtime at normal speed. Do not use the old warm shader extraction
+  script on the new project.
 - Android and iOS load the Afterglow artboard in `assets/rive/afterglow.riv`
   with Rive 0.15.0-dev.6, the native renderer and display-resolution texture.
   The script ticks at 1.75x while visible, even after the timeline settles.

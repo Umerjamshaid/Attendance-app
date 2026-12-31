@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:attendance/config/app_theme.dart';
 import 'package:attendance/providers/auth_provider.dart';
 import 'package:attendance/services/preview_company_backend.dart';
 import 'package:attendance/services/office_work_service.dart';
@@ -9,8 +10,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/overview_fonts.dart';
+import 'support/test_fonts.dart';
+
 class _Work implements OfficeWorkService {
-  _Work({this.chat = true, this.schedule = false});
+  _Work({this.chat = true, this.schedule = false, this.owner = false});
+  final bool owner;
   bool chat, schedule, fail = false;
   final ids = <String>[];
   Completer<void>? pending;
@@ -20,7 +25,7 @@ class _Work implements OfficeWorkService {
   Future<WorkRow> options() async => {
     'daily_updates': chat,
     'scheduling': schedule,
-    'owner': false,
+    'owner': owner,
     'office_today': '2026-12-08',
   };
   @override
@@ -49,6 +54,10 @@ class _Work implements OfficeWorkService {
 }
 
 void main() {
+  setUpAll(() async {
+    await loadTestFonts();
+    await loadOverviewFonts();
+  });
   setUp(() => SharedPreferences.setMockInitialValues({}));
   Future<AuthProvider> mount(
     WidgetTester tester,
@@ -62,8 +71,10 @@ void main() {
       ChangeNotifierProvider.value(
         value: auth,
         child: MaterialApp(
+          theme: AppTheme.theme,
           home: MediaQuery(
-            data: MediaQueryData(disableAnimations: reduced),
+            data: MediaQueryData.fromView(tester.view)
+                .copyWith(disableAnimations: reduced),
             child: OfficeWorkScreen(work: work, scope: auth.officeScopeKey),
           ),
         ),
@@ -72,6 +83,43 @@ void main() {
     await tester.pumpAndSettle();
     return auth;
   }
+
+  testWidgets('workspace shows the office day and weekly schedule', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(390, 844);
+    addTearDown(t.view.reset);
+    await mount(t, _Work(schedule: true));
+    expect(find.text('Tuesday, December 8, 2026'), findsOneWidget);
+    await expectLater(find.byType(OfficeWorkScreen),
+        matchesGoldenFile('goldens/office_workspace.png'));
+  });
+
+  testWidgets(
+    'owner can reach feature switches and switch workspace tabs at large text',
+    (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(320, 720);
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.view.reset);
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await mount(t, _Work(schedule: true, owner: true));
+      await t.tap(find.text('Office features'));
+      await t.pumpAndSettle();
+      expect(find.byType(SwitchListTile), findsNWidgets(2));
+      await t.tap(find.text('Office features'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Daily updates'));
+      await t.pumpAndSettle();
+      await t.scrollUntilVisible(
+        find.text('Post update'), 240,
+        scrollable: find.byWidgetPredicate((w) =>
+            w is Scrollable && w.axisDirection == AxisDirection.down).first,
+      );
+      await t.pumpAndSettle();
+      expect(find.text('Post update').hitTestable(), findsOneWidget);
+      expect(t.takeException(), isNull);
+    },
+  );
 
   testWidgets('check-in only exposes neither schedule nor composer', (t) async {
     await mount(t, _Work(chat: false));

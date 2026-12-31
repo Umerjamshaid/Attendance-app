@@ -18,6 +18,9 @@ class AttendanceHistoryProvider extends ChangeNotifier {
   int _generation = 0;
   Future<void>? _historyFuture;
   String? _loadingUserId;
+  static const _freshFor = Duration(minutes: 2);
+  String? _syncedUserId;
+  DateTime? _syncedAt;
   bool get usesCheckInLog => _service.backend != null;
   DateTime get _now => _service.backend?.companyNow ?? DateTime.now();
   DateTime get today => _calendarDay(_now);
@@ -238,15 +241,20 @@ class AttendanceHistoryProvider extends ChangeNotifier {
     if (_disposed) return Future<void>.value();
     final pending = _historyFuture;
     if (pending != null && _loadingUserId == userId) return pending;
-    // Optimization: Don't reload if we already have data for THIS user, unless forced
-    if (_records.isNotEmpty &&
-        _records.every((r) => r.userId == userId) &&
-        !force &&
-        !_isLoading) {
-      return Future<void>.value();
+    // An empty response is also a successful sync. Never reuse yesterday's
+    // result across an office-local midnight, even inside the freshness window.
+    final synced = _syncedAt;
+    if (!force && _syncedUserId == userId && synced != null) {
+      final now = _now;
+      if (!now.isBefore(synced) &&
+          now.difference(synced) < _freshFor &&
+          DateUtils.isSameDay(now, synced)) {
+        return Future<void>.value();
+      }
     }
 
     final generation = ++_generation;
+    _syncedAt = null;
     _isLoading = true;
     _error = null;
     // Clear old records so they don't show briefly for the new user
@@ -270,7 +278,9 @@ class AttendanceHistoryProvider extends ChangeNotifier {
     try {
       final remoteRecords = await _service.getUserAttendance(userId);
       if (_disposed || generation != _generation) return;
-      _records = remoteRecords;
+      _records = remoteRecords.toList();
+      _syncedUserId = userId;
+      _syncedAt = _now;
     } catch (e) {
       if (!_disposed && generation == _generation) {
         _error = 'Failed to load attendance. Try again.';

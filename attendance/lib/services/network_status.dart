@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 
-/// Tracks whether the device can reach the company backend, not just Wi-Fi.
+/// Only a missing network link blocks work. A backend outage is retried
+/// independently so it cannot be mistaken for a disconnected device.
 class NetworkStatus extends ChangeNotifier {
   factory NetworkStatus.forBackend(Uri backend) {
     final connectivity = Connectivity();
@@ -23,8 +25,10 @@ class NetworkStatus extends ChangeNotifier {
           final response = await client
               .send(request)
               .timeout(const Duration(seconds: 3));
-          // Any HTTP response from the TLS endpoint proves reachability.
-          return response.statusCode < 300 || response.statusCode >= 400;
+          // A gateway may require authentication for HEAD. A server outage
+          // or redirect should be retried, not reported as a lost link.
+          final status = response.statusCode;
+          return status < 300 || (status >= 400 && status < 500);
         } finally {
           client.close();
         }
@@ -37,12 +41,11 @@ class NetworkStatus extends ChangeNotifier {
     required this._checkLink,
     required this._probe,
   }) {
-    _links = links.distinct().listen(_observe, onError: (Object _) {});
+    _links = links.listen(_onLink, onError: (Object _) {});
     _lifecycle = AppLifecycleListener(
       onHide: () {
         _foreground = false;
-        _retry?.cancel();
-        _generation++;
+        _invalidate();
       },
       onResume: () {
         _foreground = true;
@@ -60,27 +63,64 @@ class NetworkStatus extends ChangeNotifier {
   late final AppLifecycleListener _lifecycle;
   bool _offline = false, _foreground = true, _disposed = false;
   int _generation = 0;
+  Future<void>? _checking;
+  bool _awaitingRecovery = false;
+  int _recoveries = 0;
+  final _random = Random();
   Timer? _retry;
   int _retryStep = 0;
   static const _retrySeconds = [2, 4, 8, 15, 30];
 
   bool get offline => _offline;
 
-  Future<void> refresh() async {
-    final generation = ++_generation;
-    bool link;
-    try {
-      link = await _checkLink().timeout(const Duration(seconds: 2));
-    } on Exception {
-      link = true;
-    }
-    if (generation == _generation) await _observe(link);
+  /// Successful retry after a failed health check with a working transport.
+  int get recoveries => _recoveries;
+
+  void _invalidate() {
+    _generation++;
+    _retry?.cancel();
+    _checking = null;
   }
 
-  Future<void> _observe(bool link) async {
+  void _onLink(bool link) {
     if (_disposed || !_foreground) return;
-    final generation = ++_generation;
+    _invalidate();
+    if (link) {
+      unawaited(_startCheck(link: true));
+      return;
+    }
+    // Android can briefly report no transport during a Wi-Fi/mobile handoff.
+    _retry = Timer(const Duration(milliseconds: 400), refresh);
+  }
+
+  Future<void> refresh() {
+    if (_disposed || !_foreground) return Future.value();
+    // Concurrent RPC failures share one probe. Transport changes supersede it.
+    return _checking ?? _startCheck();
+  }
+
+  Future<void> _startCheck({bool? link}) {
     _retry?.cancel();
+    final generation = ++_generation;
+    return _checking = _observe(generation, link).whenComplete(() {
+      if (generation == _generation) _checking = null;
+    });
+  }
+
+  Future<void> _observe(int generation, bool? link) async {
+    if (link == null) {
+      try {
+        link = await _checkLink().timeout(const Duration(seconds: 2));
+      } on Exception {
+        link = true;
+      }
+    }
+    if (generation != _generation) return;
+    final offline = !link;
+    if (_offline != offline) {
+      _offline = offline;
+      notifyListeners();
+    }
     bool reachable = false;
     if (link) {
       try {
@@ -90,15 +130,19 @@ class NetworkStatus extends ChangeNotifier {
       }
     }
     if (generation != _generation) return;
-    final offline = !reachable;
-    if (_offline != offline) {
-      _offline = offline;
-      notifyListeners();
-    }
-    if (reachable || !link) {
+    if (reachable) {
       _retryStep = 0;
-    } else if (!_disposed) {
-      _retry = Timer(Duration(seconds: _retrySeconds[_retryStep]), refresh);
+      if (_awaitingRecovery) {
+        _awaitingRecovery = false;
+        _recoveries++;
+        notifyListeners();
+      }
+    } else {
+      _awaitingRecovery = link;
+      // Spread retries after a shared outage; stay within the 30s cap.
+      final cap = _retrySeconds[_retryStep] * 1000;
+      final delay = cap - _random.nextInt(cap ~/ 5);
+      _retry = Timer(Duration(milliseconds: delay), refresh);
       if (_retryStep < _retrySeconds.length - 1) _retryStep++;
     }
   }
@@ -106,8 +150,7 @@ class NetworkStatus extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _generation++;
-    _retry?.cancel();
+    _invalidate();
     unawaited(_links.cancel());
     _lifecycle.dispose();
     super.dispose();

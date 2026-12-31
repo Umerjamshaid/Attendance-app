@@ -24,6 +24,29 @@ import 'support/overview_fonts.dart';
 import 'support/test_fonts.dart';
 
 void main() {
+  testWidgets(
+    'a handoff and an unreachable auth service do not block sign-in',
+    (tester) async {
+      final links = StreamController<bool>();
+      final status = NetworkStatus(
+        links: links.stream,
+        checkLink: () async => true,
+        probe: () async => throw TimeoutException('Health endpoint timed out'),
+      );
+      addTearDown(links.close);
+      var changes = 0;
+      status.addListener(() => changes++);
+      await tester.pump();
+      links.add(false);
+      await tester.pump(const Duration(milliseconds: 100));
+      links.add(true);
+      await tester.pump(const Duration(seconds: 1));
+      expect(changes, 0);
+      expect(status.offline, isFalse);
+      status.dispose();
+    },
+  );
+
   testWidgets('backend retries back off and reset after recovery', (
     tester,
   ) async {
@@ -34,16 +57,54 @@ void main() {
       probe: () async => ++probes == 3,
     );
     await tester.pump();
-    expect(status.offline, isTrue);
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pump(const Duration(seconds: 3));
-    expect(probes, 2);
-    await tester.pump(const Duration(seconds: 1));
     expect(status.offline, isFalse);
+    // The first two backoff windows are 1.6–2s and 3.2–4s.
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect(probes, 1);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(seconds: 2));
+    expect(probes, 2);
+    await tester.pump(const Duration(seconds: 2));
+    expect(status.offline, isFalse);
+    expect(status.recoveries, 1);
     await status.refresh();
     await tester.pump(const Duration(seconds: 2));
     expect(probes, 5);
     status.dispose();
+  });
+
+  testWidgets('simultaneous failures share a probe; link loss supersedes it', (
+    tester,
+  ) async {
+    final links = StreamController<bool>();
+    final probe = Completer<bool>();
+    var connected = true;
+    var probes = 0;
+    final status = NetworkStatus(
+      links: links.stream,
+      checkLink: () async => connected,
+      probe: () {
+        probes++;
+        return probe.future;
+      },
+    );
+    addTearDown(links.close);
+    await tester.pump();
+    final pending = status.refresh();
+    expect(status.refresh(), same(pending));
+    expect(probes, 1);
+    connected = false;
+    links.add(false);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(status.offline, isTrue);
+    probe.complete(true);
+    await pending;
+    expect(status.offline, isTrue);
+    expect(status.recoveries, 0);
+    status.dispose();
+    await tester.pump(const Duration(seconds: 3));
+    expect(probes, 1);
   });
 
   setUpAll(() async {
@@ -70,7 +131,6 @@ void main() {
         checkLink: () async => false,
         probe: () async => throw StateError('No probe with no link'),
       );
-      addTearDown(connection.dispose);
       addTearDown(link.close);
       var ready = false;
       final backend = _OfflineBackend(connection)
@@ -86,6 +146,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Download CV'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
+      connection.dispose();
     },
   );
 
@@ -156,12 +217,41 @@ void main() {
   );
 
   testWidgets(
+    'server recovery refreshes the signed-in office once without an offline notice',
+    (tester) async {
+      var healthy = false;
+      final connection = NetworkStatus(
+        links: const Stream.empty(),
+        checkLink: () async => true,
+        probe: () async => healthy,
+      );
+      addTearDown(connection.dispose);
+      final backend = _OfflineBackend(connection);
+      runAttendanceApp(backend: backend, onReady: () {});
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(BottomNav), findsOneWidget);
+      final initial = backend.restores;
+      healthy = true;
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump();
+      expect(backend.restores, initial + 1);
+      expect(find.text(NetworkStatus.offlineMessage), findsNothing);
+      await connection.refresh();
+      await tester.pump();
+      expect(backend.restores, initial + 1);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
     'a signed-in shell stays open and unlocks the History tab when online',
     (tester) async {
       final link = StreamController<bool>.broadcast();
+      var connected = true;
       final connection = NetworkStatus(
         links: link.stream,
-        checkLink: () async => true,
+        checkLink: () async => connected,
         probe: () async => true,
       );
       addTearDown(connection.dispose);
@@ -171,6 +261,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.byType(BottomNav), findsOneWidget);
+      connected = false;
       link.add(false);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
@@ -183,6 +274,7 @@ void main() {
       await tester.tap(find.byTooltip('History'));
       await tester.pumpAndSettle();
       expect(find.text('Available when you’re back online.'), findsOneWidget);
+      connected = true;
       await tester.tap(find.text('Offline · Retry'));
       await tester.pumpAndSettle();
       expect(find.text('Offline · Retry'), findsNothing);
@@ -238,6 +330,7 @@ class _OfflineBackend extends PreviewCompanyBackend {
   @override
   final NetworkStatus connectionStatus;
   Completer<Employee?>? wait;
+  int restores = 0;
 
   @override
   bool get isPreview => false;
@@ -246,6 +339,8 @@ class _OfflineBackend extends PreviewCompanyBackend {
   CompanyBackend forOffice(Employee employee) => this;
 
   @override
-  Future<Employee?> restoreSession() async =>
-      wait?.future ?? super.restoreSession();
+  Future<Employee?> restoreSession() async {
+    restores++;
+    return wait?.future ?? super.restoreSession();
+  }
 }

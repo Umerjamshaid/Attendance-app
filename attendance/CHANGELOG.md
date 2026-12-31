@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+## 1.1.10 - 2026-12-31
+
+### Highlights
+
+**Privacy & security** puts camera and location access together and explains what happens to each check-in.
+
+**History** has a date strip and a cleaner timeline. Open **Statistics** to compare weeks, or **Admin tools > Audit log** to review office changes.
+
+**Buzz** is the new black-and-white default. Your saved theme stays put. The app now refreshes your office when the server comes back.
+
+### Improvements
+
+- Open device settings directly from Privacy & security. Permission labels update when you return.
+- Check-in details now explain that evidence retention follows the office plan.
+- Startup errors use the same light and dark defaults as the rest of the app.
+
+## 1.1.9 - 2026-12-29
+
+### Highlights
+
+Swipe through dates in **History** to see check-in times and devices without extra status badges. Open **Statistics** and tap a day to compare it with the same weekday last week, review your totals or open Check-in Replay.
+
+**Buzz** is the default for new installs. Your saved palette stays selected. Sign-in now uses a silver and blue Afterglow, and the profile gauge has higher-contrast ticks.
+
+Home now shows today's first check-in, most recent check-in and total check-ins. Admins can review office changes in **Admin tools > Audit log**.
+
+**Office workspace** highlights today in your weekly schedule and groups team updates by author and posting time.
+
+### Improvements
+
+- Switching between Wi-Fi and mobile data or waiting for the server no longer immediately triggers the offline warning.
+- When the server comes back, the app refreshes your office automatically. Reopening History reuses recent results for up to two minutes, even on days with no records. Pull to refresh at any time.
+
 - Admin tools now includes an office audit log for access, roles, removals,
   rejoining, office branding and check-in window changes. Requires the Phase
   6.5 migration; no historical events are inferred.

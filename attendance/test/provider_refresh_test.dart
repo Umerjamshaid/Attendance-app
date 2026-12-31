@@ -117,6 +117,35 @@ void main() {
     },
   );
 
+  test('history reuses a fresh empty sync, then updates at expiry or office midnight', () async {
+    final backend = _Backend();
+    final history = AttendanceHistoryProvider(
+      service: AttendanceService(backend: backend),
+    );
+    addTearDown(history.dispose);
+    final first = history.loadHistory('EMP001');
+    await _flush();
+    backend.records.single.complete(const []);
+    await first;
+    backend.now = backend.now.add(const Duration(seconds: 119));
+    await history.loadHistory('EMP001');
+    expect(backend.records, hasLength(1));
+
+    backend.now = backend.now.add(const Duration(seconds: 1));
+    final expired = history.loadHistory('EMP001');
+    await _flush();
+    backend.records[1].complete([_record('second')]);
+    await expired;
+    expect(history.records.single.id, 'second');
+
+    backend.now = backend.now.add(const Duration(minutes: 1));
+    final nextDay = history.loadHistory('EMP001');
+    await _flush();
+    backend.records[2].complete([_record('third')]);
+    await nextDay;
+    expect(history.records.single.id, 'third');
+  });
+
   test(
     'a previous user read cannot clear or replace the next user refresh',
     () async {
@@ -179,7 +208,7 @@ void main() {
     await failed;
     expect(history.records.single.id, 'saved');
     expect(history.error, isNotNull);
-    final retry = history.loadHistory('EMP001', force: true);
+    final retry = history.loadHistory('EMP001');
     await _flush();
     backend.records[1].complete([_record('fresh')]);
     await retry;
@@ -250,6 +279,11 @@ void main() {
 }
 
 class _Backend extends PreviewCompanyBackend {
+  DateTime now = DateTime.utc(2026, 11, 6, 23, 57);
+
+  @override
+  DateTime get companyNow => now;
+
   final media = <Completer<Map<String, String?>>>[];
   final staff = <Completer<List<Employee>>>[];
   final records = <Completer<List<AttendanceRecord>>>[];
