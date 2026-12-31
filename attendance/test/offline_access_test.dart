@@ -107,6 +107,30 @@ void main() {
     expect(probes, 1);
   });
 
+  testWidgets('link loss preserves a pending backend recovery', (tester) async {
+    final links = StreamController<bool>();
+    var connected = true;
+    var probes = 0;
+    final status = NetworkStatus(
+      links: links.stream,
+      checkLink: () async => connected,
+      probe: () async => ++probes >= 2,
+    );
+    addTearDown(links.close);
+    addTearDown(status.dispose);
+    await tester.pump();
+    expect(status.recoveries, 0);
+    connected = false;
+    links.add(false);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(status.offline, isTrue);
+    connected = true;
+    links.add(true);
+    await tester.pump();
+    await tester.pump();
+    expect(status.recoveries, 1);
+  });
+
   setUpAll(() async {
     await loadTestFonts();
     await loadOverviewFonts();
@@ -243,6 +267,33 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('backend recovery retries session restoration without a shell', (
+    tester,
+  ) async {
+    var healthy = false;
+    final connection = NetworkStatus(
+      links: const Stream.empty(),
+      checkLink: () async => true,
+      probe: () async => healthy,
+    );
+    addTearDown(connection.dispose);
+    final backend = _OfflineBackend(connection)
+      ..wait = Completer<Employee?>();
+    runAttendanceApp(backend: backend, onReady: () {});
+    await tester.pump();
+    await connection.refresh();
+    backend.wait!.complete(null);
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(BottomNav), findsNothing);
+    final initial = backend.restores;
+    healthy = true;
+    await connection.refresh();
+    await tester.pump();
+    expect(backend.restores, initial + 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets(
     'a signed-in shell stays open and unlocks the History tab when online',

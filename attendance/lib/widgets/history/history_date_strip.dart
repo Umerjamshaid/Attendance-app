@@ -96,7 +96,7 @@ class HistoryDateStrip extends StatelessWidget {
                     child: Text(
                       n == 0 ? '—' : label,
                       style: ProfileUi.caption(context).copyWith(
-                        fontSize: 11,
+                        fontSize: 12,
                         color: active ? ink : colors.onSurfaceVariant,
                       ),
                     ),

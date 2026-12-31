@@ -5,6 +5,7 @@ import 'package:attendance/providers/auth_provider.dart';
 import 'package:attendance/screens/history/history_screen.dart';
 import 'package:attendance/services/attendance_service.dart';
 import 'package:attendance/services/preview_company_backend.dart';
+import 'package:attendance/widgets/history/history_header.dart';
 import 'package:attendance/widgets/history/history_subgroups.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,6 +33,10 @@ void main() {
         tester.widget<HistorySubgroups>(find.byType(HistorySubgroups)).groups;
     final initial = groups().length;
     expect(find.text('Check-in'), findsWidgets);
+    expect(
+      tester.widget<Text>(find.text('1 log').first).style?.fontSize,
+      12,
+    );
     expect(find.text('Present'), findsNothing);
     await tester.tap(day(5));
     await tester.pumpAndSettle();
@@ -58,10 +63,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Nov 2 – Nov 8, 2026'), findsOneWidget);
       expect(
-        find.bySemanticsLabel('Nov 4: 1 check-in, previous week: 0'),
+        find.bySemanticsLabel('Nov 4: 1 check-in, previous week: 2'),
         findsOneWidget,
       );
-      const comparison = 'Nov 4: 1 check-in, previous week: 0';
+      expect(
+        find.bySemanticsLabel('Nov 5: 1 check-in, previous week: 0'),
+        findsOneWidget,
+      );
+      const comparison = 'Nov 4: 1 check-in, previous week: 2';
       await tester.tap(find.bySemanticsLabel(comparison));
       await tester.pumpAndSettle();
       expect(find.text(comparison), findsOneWidget);
@@ -93,6 +102,39 @@ void main() {
       );
     },
   );
+
+  testWidgets('statistics sheet follows history updates', (tester) async {
+    final history = await _mount(tester);
+    await tester.tap(find.byTooltip('Statistics'));
+    await tester.pumpAndSettle();
+    HistoryHeader sheetHeader() => tester.widget<HistoryHeader>(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(HistoryHeader),
+      ),
+    );
+    final initialPresent = sheetHeader().present;
+    expect(
+      find.bySemanticsLabel('Nov 4: 1 check-in, previous week: 2'),
+      findsOneWidget,
+    );
+    history.acceptSubmittedRecord(
+      AttendanceRecord(
+        id: 'november-6-live',
+        userId: 'DEMO001',
+        isPresent: true,
+        timestamp: DateTime.utc(2026, 11, 6, 10),
+        device: 'Test phone',
+      ),
+    );
+    await tester.pump();
+    expect(
+      find.bySemanticsLabel('Nov 6: 1 check-in, previous week: 0'),
+      findsOneWidget,
+    );
+    expect(sheetHeader().present, initialPresent + 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets(
     'month browsing filters full dates and clearing restores history',
@@ -183,7 +225,7 @@ Future<void> _open(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _mount(
+Future<AttendanceHistoryProvider> _mount(
   WidgetTester tester, {
   bool dark = false,
   bool reducedMotion = false,
@@ -218,6 +260,7 @@ Future<void> _mount(
     ),
   );
   await tester.pumpAndSettle();
+  return history;
 }
 
 class _CalendarBackend extends PreviewCompanyBackend {
@@ -234,6 +277,8 @@ class _CalendarBackend extends PreviewCompanyBackend {
   }) async => [
     for (final day in [5, 4, 3, 2])
       _record('november-$day', DateTime.utc(2026, 11, day, 9)),
+    _record('october-28-morning', DateTime.utc(2026, 10, 28, 9)),
+    _record('october-28-afternoon', DateTime.utc(2026, 10, 28, 14)),
     _record('october-afternoon', _selected.add(const Duration(hours: 14))),
     _record('october-morning', _selected.add(const Duration(hours: 9))),
     _record('older-october', DateTime.utc(2020, 10, 1, 9)),

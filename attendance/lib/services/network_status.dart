@@ -138,7 +138,7 @@ class NetworkStatus extends ChangeNotifier {
         notifyListeners();
       }
     } else {
-      _awaitingRecovery = link;
+      if (link) _awaitingRecovery = true;
       // Spread retries after a shared outage; stay within the 30s cap.
       final cap = _retrySeconds[_retryStep] * 1000;
       final delay = cap - _random.nextInt(cap ~/ 5);

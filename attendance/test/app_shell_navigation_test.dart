@@ -18,6 +18,7 @@ import 'package:attendance/screens/profile/profile_screen.dart';
 import 'package:attendance/services/attendance_service.dart';
 import 'package:attendance/services/company_backend.dart';
 import 'package:attendance/services/employees_service.dart';
+import 'package:attendance/services/network_status.dart';
 import 'package:attendance/services/preview_company_backend.dart';
 import 'package:attendance/widgets/bottom_nav.dart';
 import 'package:attendance/widgets/in_app_notification.dart';
@@ -364,6 +365,39 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('recovery during a refresh queues one more history load', (
+    tester,
+  ) async {
+    var healthy = false;
+    final connection = NetworkStatus(
+      links: const Stream.empty(),
+      checkLink: () async => true,
+      probe: () async => healthy,
+    );
+    addTearDown(connection.dispose);
+    final fixture = await _mount(tester, network: connection);
+    await connection.refresh();
+    final historyBefore = fixture.history.loadCalls;
+    final restoreBefore = fixture.backend.restoreCalls;
+    final gate = Completer<void>();
+    fixture.backend.restoreGate = gate;
+    healthy = true;
+    await connection.refresh();
+    await tester.pump();
+    expect(fixture.backend.restoreCalls, restoreBefore + 1);
+    healthy = false;
+    await connection.refresh();
+    healthy = true;
+    await connection.refresh();
+    await tester.pump();
+    fixture.backend.restoreGate = null;
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(fixture.history.loadCalls, historyBefore + 2);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }
 
 final _pageFinder = find.byKey(const PageStorageKey('main-pages'));
@@ -397,11 +431,12 @@ Future<_Fixture> _mount(
   bool reports = false,
   bool rtl = false,
   bool reducedMotion = false,
+  NetworkStatus? network,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(390, 844);
   addTearDown(tester.view.reset);
-  final fixture = _Fixture(admin: admin);
+  final fixture = _Fixture(admin: admin, network: network);
   fixture.backend.reports = reports;
   addTearDown(fixture.dispose);
   await fixture.auth.refreshSession();
@@ -412,12 +447,12 @@ Future<_Fixture> _mount(
 }
 
 class _Fixture {
-  _Fixture({required bool admin}) : backend = _Backend(admin: admin);
+  _Fixture({required bool admin, this.network})
+    : backend = _Backend(admin: admin);
   final _Backend backend;
+  final NetworkStatus? network;
   late final auth = AuthProvider(backend: backend);
-  late final history = AttendanceHistoryProvider(
-    service: AttendanceService(backend: backend),
-  );
+  late final _CountingHistory history = _CountingHistory(backend);
   late final attendance = _UiAttendanceProvider(backend);
   late final profile = ProfileProvider(backend: backend);
   late final admin = _CountingAdmin(backend);
@@ -426,7 +461,9 @@ class _Fixture {
   Widget app({required bool rtl, required bool reducedMotion}) => MultiProvider(
     providers: [
       ChangeNotifierProvider.value(value: auth),
-      ChangeNotifierProvider.value(value: history),
+      if (network != null)
+        ChangeNotifierProvider<NetworkStatus>.value(value: network!),
+      ChangeNotifierProvider<AttendanceHistoryProvider>.value(value: history),
       ChangeNotifierProvider<AttendanceProvider>.value(value: attendance),
       ChangeNotifierProvider.value(value: profile),
       ChangeNotifierProvider<AdminProvider>.value(value: admin),
@@ -495,6 +532,17 @@ class _Backend extends PreviewCompanyBackend {
       isPresentToday: true,
       checkInTime: '09:05 AM',
     );
+  }
+}
+
+class _CountingHistory extends AttendanceHistoryProvider {
+  _CountingHistory(_Backend backend)
+    : super(service: AttendanceService(backend: backend));
+  int loadCalls = 0;
+  @override
+  Future<void> loadHistory(String userId, {bool force = false}) {
+    loadCalls++;
+    return super.loadHistory(userId, force: force);
   }
 }
 

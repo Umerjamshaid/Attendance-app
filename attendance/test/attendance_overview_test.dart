@@ -195,6 +195,44 @@ void main() {
     );
   }
 
+  testWidgets('Home rolls over at office midnight without a provider notification', (
+    tester,
+  ) async {
+    _setView(tester, const Size(390, 1100));
+    final backend = _RolloverBackend();
+    final employee = (await backend.restoreSession())!;
+    final history = AttendanceHistoryProvider(
+      service: AttendanceService(backend: backend),
+    );
+    final attendance = _UiAttendanceProvider(backend);
+    final profile = ProfileProvider(backend: backend);
+    addTearDown(history.dispose);
+    addTearDown(attendance.dispose);
+    addTearDown(profile.dispose);
+    await history.loadHistory(employee.id);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: history),
+          ChangeNotifierProvider<AttendanceProvider>.value(value: attendance),
+          ChangeNotifierProvider.value(value: profile),
+        ],
+        child: _app(Brightness.light, AttendanceScreen(employee: employee)),
+      ),
+    );
+    await tester.pump();
+    expect(find.bySemanticsLabel('Today: Present'), findsOneWidget);
+    expect(find.bySemanticsLabel('Check-ins: 1'), findsOneWidget);
+    // Advance the office clock without notifying the history provider.
+    backend.now = DateTime.utc(2026, 11, 7, 0, 0, 1);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(find.bySemanticsLabel('Today: Not yet'), findsOneWidget);
+    expect(find.bySemanticsLabel('Check-ins: 0'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('Home clocks use only present records for this office day', (
     tester,
   ) async {
@@ -322,6 +360,26 @@ class _FixtureBackend extends PreviewCompanyBackend {
         timestamp: DateTime(2026, 11, i == 2 ? 4 : 5, 9, 5),
         device: 'Sample Android device',
       ),
+  ];
+}
+
+class _RolloverBackend extends _FixtureBackend {
+  _RolloverBackend() : super(preview: false);
+  DateTime now = DateTime.utc(2026, 11, 6, 23, 59, 59);
+  @override
+  DateTime get companyNow => now;
+  @override
+  Future<List<AttendanceRecord>> history({
+    String? employeeId,
+    bool todayOnly = false,
+  }) async => [
+    AttendanceRecord(
+      id: 'rollover',
+      userId: 'DEMO001',
+      isPresent: true,
+      timestamp: DateTime.utc(2026, 11, 6, 9),
+      device: 'Test phone',
+    ),
   ];
 }
 

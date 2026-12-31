@@ -98,8 +98,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Future<void> _statistics(AttendanceHistoryProvider history) async {
     final replay = await showSettingsSheet<bool>(
       context,
-      (sheet) => Material(
-        color: sheet.colors.surface,
+      (sheet) => ListenableBuilder(
+        listenable: history,
+        builder: (context, _) => Material(
+          color: sheet.colors.surface,
         borderRadius: BorderRadius.circular(ProfileUi.sheetRadius),
         clipBehavior: Clip.antiAlias,
         child: SingleChildScrollView(
@@ -154,6 +156,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ],
           ),
         ),
+      ),
       ),
     );
     if (mounted && replay == true) {
