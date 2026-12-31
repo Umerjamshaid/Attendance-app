@@ -11,6 +11,7 @@ abstract final class AppIcons {
   static const brandGithub = TablerIcons.brandGithub;
   static const brightnessHalf = TablerIcons.brightnessHalf;
   static const calendar = TablerIcons.calendar;
+  static const statistics = TablerIcons.chartBar;
   static const camera = TablerIcons.camera;
   static const cameraPlus = TablerIcons.cameraPlus;
   static const check = TablerIcons.check;
@@ -22,6 +23,9 @@ abstract final class AppIcons {
   static const circleX = TablerIcons.circleX;
   static const copy = TablerIcons.copy;
   static const clock = TablerIcons.clock;
+  static const firstClock = TablerIcons.clockHour9Filled;
+  static const latestClock = TablerIcons.clockHour5Filled;
+  static const totalClock = TablerIcons.clockFilled;
   static const cloudCheck = TablerIcons.cloudCheck;
   static const currentLocation = TablerIcons.currentLocation;
   static const deviceMobile = TablerIcons.deviceMobile;
@@ -43,6 +47,8 @@ abstract final class AppIcons {
   static const logout = TablerIcons.logout;
   static const mail = TablerIcons.mail;
   static const mapPin = TablerIcons.mapPin;
+  static const messages = TablerIcons.messages;
+  static const send = TablerIcons.send;
   static const moodSmile = TablerIcons.moodSmile;
   static const moon = TablerIcons.moon;
   static const photoPlus = TablerIcons.photoPlus;

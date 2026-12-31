@@ -491,8 +491,7 @@ class SupabaseCompanyBackend extends CompanyBackend {
       await client.auth.signOut();
     } on Exception {
       // GoTrue removes the local session before attempting remote revocation.
-      if (connectionStatus?.offline != true ||
-          client.auth.currentSession != null) {
+      if (client.auth.currentSession != null) {
         rethrow;
       }
     }

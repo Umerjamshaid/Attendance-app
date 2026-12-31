@@ -33,7 +33,16 @@ void main() {
         final scroll = tester.widget<HistorySubgroups>(
           find.byType(HistorySubgroups),
         );
-        expect(find.byType(CustomScrollView), findsOneWidget);
+        expect(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is CustomScrollView &&
+                widget.scrollDirection == Axis.vertical,
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(find.byTooltip('Statistics'));
+        await tester.pumpAndSettle();
         for (final label in [
           'Overview',
           'This month',
@@ -44,6 +53,8 @@ void main() {
           expect(find.text(label), findsOneWidget);
         }
         expect(find.byType(HistoryHeader), findsOneWidget);
+        await tester.tap(find.byTooltip('Close statistics'));
+        await tester.pumpAndSettle();
         expect(find.byType(CompactAttendanceCard), findsWidgets);
         final first = scroll.groups[0].date;
         final second = scroll.groups[1].date;
@@ -51,7 +62,7 @@ void main() {
         final material = tester.widget<Container>(header);
         expect(
           material.color,
-          Theme.of(tester.element(header)).colorScheme.surfaceContainerLow,
+          Theme.of(tester.element(header)).scaffoldBackgroundColor,
         );
         await expectLater(
           find.byType(HistoryScreen),
@@ -177,14 +188,12 @@ void main() {
         isEmpty,
       );
       expect(find.bySemanticsLabel('Loading history'), findsOneWidget);
-      expect(find.text('Days present'), findsOneWidget);
-      expect(find.text('Days absent'), findsOneWidget);
+      expect(find.byTooltip('Statistics'), findsNothing);
       fixture.backend.pending!.completeError(StateError('Test outage'));
       await load;
       await tester.pumpAndSettle();
       expect(find.text('Something went wrong'), findsOneWidget);
-      expect(find.text('Days present'), findsOneWidget);
-      expect(find.text('Days absent'), findsOneWidget);
+      expect(find.byTooltip('Statistics'), findsNothing);
       fixture.backend.pending = null;
       fixture.backend.days = 0;
       await fixture.history.loadHistory('DEMO001', force: true);
@@ -195,9 +204,7 @@ void main() {
           .onRefresh();
       await tester.pumpAndSettle();
       expect(find.text('No history yet'), findsOneWidget);
-      expect(find.text('Overview'), findsOneWidget);
-      expect(find.text('Days present'), findsOneWidget);
-      expect(find.text('Days absent'), findsOneWidget);
+      expect(find.byTooltip('Statistics'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
@@ -238,7 +245,10 @@ Future<_Fixture> _pump(
         ChangeNotifierProvider.value(value: fixture.history),
       ],
       child: MaterialApp(
-        theme: dark ? AppTheme.darkTheme : AppTheme.theme,
+        theme: AppTheme.forPalette(
+          AppPalette.buzz,
+          dark ? Brightness.dark : Brightness.light,
+        ),
         builder: (context, child) => Directionality(
           textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
           child: MediaQuery(

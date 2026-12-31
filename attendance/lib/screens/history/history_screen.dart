@@ -1,20 +1,24 @@
 import 'package:attendance/config/ui_tokens.dart';
-import 'package:attendance/widgets/toolbar_actions.dart';
 import 'package:attendance/config/app_icons.dart';
 
 import 'dart:math' as math;
+
+import 'package:intl/intl.dart';
+import 'package:attendance/widgets/history/history_date_strip.dart';
 
 import 'package:attendance/config/app_theme.dart';
 import 'package:attendance/providers/attendance_history_provider.dart';
 import 'package:attendance/providers/auth_provider.dart';
 import 'package:attendance/widgets/user-profile/profile_section_card.dart';
 import 'package:attendance/widgets/demo_mode_notice.dart';
-import 'package:attendance/widgets/history/attendance_rhythm.dart';
+import 'package:attendance/screens/profile/settings_sheets.dart';
+import 'package:attendance/widgets/history/weekly_check_ins.dart';
 import 'package:attendance/widgets/history/attendance_card.dart';
 import 'package:attendance/widgets/history/check_in_replay.dart';
 import 'package:attendance/widgets/history/history_calendar.dart';
 import 'package:attendance/widgets/history/history_header.dart';
 import 'package:attendance/widgets/history/history_subgroups.dart';
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -34,7 +38,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
   final ValueNotifier<bool> _scrolled = ValueNotifier(false);
 
   DateTime? _selectedDay;
-  bool _showHeatmap = false;
 
   @override
   void initState() {
@@ -92,6 +95,75 @@ class _HistoryScreenState extends State<HistoryScreen> {
     if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.minScrollExtent);
   }
 
+  Future<void> _statistics(AttendanceHistoryProvider history) async {
+    final replay = await showSettingsSheet<bool>(
+      context,
+      (sheet) => ListenableBuilder(
+        listenable: history,
+        builder: (context, _) => Material(
+          color: sheet.colors.surface,
+        borderRadius: BorderRadius.circular(ProfileUi.sheetRadius),
+        clipBehavior: Clip.antiAlias,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 20, end: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          'Statistics',
+                          style: Theme.of(sheet).textTheme.headlineSmall,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Check-in replay',
+                      icon: const Icon(AppIcons.history),
+                      onPressed: () => Navigator.pop(sheet, true),
+                    ),
+                    IconButton(
+                      tooltip: 'Close statistics',
+                      icon: const Icon(AppIcons.x),
+                      onPressed: () => Navigator.pop(sheet),
+                    ),
+                  ],
+                ),
+              ),
+              WeeklyCheckIns(
+                groups: history.groups,
+                today: history.today,
+                selected: _selectedDay,
+              ),
+              HistoryHeader(
+                title: 'Your attendance',
+                present: history.presentCount,
+                absent: history.absentCount,
+              ),
+              _HistoryOverview(
+                present: history.presentCount,
+                absent: history.absentCount,
+                total: history.presentCount + history.absentCount,
+                streak: history.currentStreak,
+                monthlyRate: history.monthlyRate,
+                isLoading: false,
+              ),
+            ],
+          ),
+        ),
+      ),
+      ),
+    );
+    if (mounted && replay == true) {
+      await showCheckInReplay(context, history.records);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final historyProvider = context.watch<AttendanceHistoryProvider>();
@@ -108,222 +180,201 @@ class _HistoryScreenState extends State<HistoryScreen> {
         ? (width - _contentMaxWidth) / 2
         : 0.0;
 
-    return Scaffold(
-      body: RefreshIndicator(
-        color: context.colors.primary,
-        backgroundColor: context.colors.surfaceContainerLow,
-        // Start the spinner below the pinned app bar.
-        edgeOffset: MediaQuery.paddingOf(context).top + kToolbarHeight,
-        onRefresh: _onRefresh,
-        child: HistorySubgroups(
-          controller: _scroll,
-          groups: historyProvider.isLoading || historyProvider.error != null
-              ? const []
-              : groups,
-          sidePadding: sidePad + ProfileUi.gutter,
-          pinnedTop: MediaQuery.paddingOf(context).top + kToolbarHeight + 1,
-          bottomPadding: 40 + MediaQuery.paddingOf(context).bottom,
-          today: historyProvider.today,
-          itemBuilder: (context, record) => CompactAttendanceCard(
-            key: ValueKey('attendance-card:${record.id}'),
-            record: record,
-            grouped: true,
-          ),
-          leadingSlivers: [
-            _buildSliverAppBar(
-              syncing: historyProvider.isLoading,
-              openReplay: historyReady && allGroups.isNotEmpty
-                  ? () => showCheckInReplay(context, historyProvider.records)
-                  : null,
-              openCalendar: historyReady && allGroups.isNotEmpty
-                  ? () => _openCalendar(historyProvider)
-                  : null,
+    final canvas = context.colors.surfaceContainerLow;
+    return Theme(
+      data: Theme.of(context).copyWith(scaffoldBackgroundColor: canvas),
+      child: Scaffold(
+        body: RefreshIndicator(
+          color: context.colors.primary,
+          backgroundColor: context.colors.surfaceContainerLow,
+          // Start the spinner below the pinned app bar.
+          edgeOffset: MediaQuery.paddingOf(context).top + kToolbarHeight,
+          onRefresh: _onRefresh,
+          child: HistorySubgroups(
+            controller: _scroll,
+            groups: historyProvider.isLoading || historyProvider.error != null
+                ? const []
+                : groups,
+            sidePadding: sidePad + ProfileUi.gutter,
+            pinnedTop: MediaQuery.paddingOf(context).top + kToolbarHeight + 1,
+            bottomPadding: 40 + MediaQuery.paddingOf(context).bottom,
+            today: historyProvider.today,
+            itemBuilder: (context, record) => CompactAttendanceCard(
+              key: ValueKey('attendance-card:${record.id}'),
+              record: record,
             ),
-            if (historyProvider.isDemoMode)
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(
-                  sidePad + ProfileUi.gutter,
-                  12,
-                  sidePad + ProfileUi.gutter,
-                  0,
-                ),
-                sliver: const SliverToBoxAdapter(child: DemoModeNotice()),
+            leadingSlivers: [
+              _buildSliverAppBar(
+                month: selectedDay ?? historyProvider.today,
+                syncing: historyProvider.isLoading,
+                openStatistics: historyReady && allGroups.isNotEmpty
+                    ? () => _statistics(historyProvider)
+                    : null,
+                openCalendar: historyReady && allGroups.isNotEmpty
+                    ? () => _openCalendar(historyProvider)
+                    : null,
               ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: sidePad),
-                child: HistoryHeader(
-                  title: 'Your attendance',
-                  present: historyProvider.presentCount,
-                  absent: historyProvider.absentCount,
-                ),
-              ),
-            ),
-            SliverPadding(
-              padding: EdgeInsets.symmetric(horizontal: sidePad),
-              sliver: SliverToBoxAdapter(
-                child: _HistoryOverview(
-                  present: historyProvider.presentCount,
-                  absent: historyProvider.absentCount,
-                  total:
-                      historyProvider.presentCount +
-                      historyProvider.absentCount,
-                  streak: historyProvider.currentStreak,
-                  monthlyRate: historyProvider.monthlyRate,
-                  isLoading: historyProvider.isLoading,
-                ),
-              ),
-            ),
-            if (historyReady && historyProvider.records.isNotEmpty)
-              SliverPadding(
-                padding: EdgeInsets.symmetric(horizontal: sidePad),
-                sliver: SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      TextButton.icon(
-                        onPressed: () =>
-                            setState(() => _showHeatmap = !_showHeatmap),
-                        icon: AnimatedRotation(
-                          turns: _showHeatmap ? 0.5 : 0,
-                          duration: AppMotion.duration(context, AppMotion.fast),
-                          child: const Icon(AppIcons.chevronDown, size: 18),
-                        ),
-                        label: Text(
-                          _showHeatmap ? 'Hide heatmap' : 'Show heatmap',
-                        ),
-                      ),
-                      if (_showHeatmap)
-                        AttendanceRhythm(
-                          records: historyProvider.records,
-                          asOf: historyProvider.today,
-                          filterDay: selectedDay,
-                          onFilter: (day) => setState(() => _selectedDay = day),
-                        ),
-                    ],
+              if (historyProvider.isDemoMode)
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    sidePad + ProfileUi.gutter,
+                    12,
+                    sidePad + ProfileUi.gutter,
+                    0,
                   ),
+                  sliver: const SliverToBoxAdapter(child: DemoModeNotice()),
                 ),
-              ),
-            if (selectedDay != null)
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(
-                  sidePad + ProfileUi.gutter,
-                  4,
-                  sidePad + ProfileUi.gutter,
-                  8,
-                ),
-                sliver: SliverToBoxAdapter(
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: InputChip(
-                      label: Text(
-                        MaterialLocalizations.of(context)
-                            .formatShortDate(selectedDay),
-                      ),
-                      selected: true,
-                      showCheckmark: false,
-                      deleteIcon: const Icon(AppIcons.x, size: 16),
-                      deleteButtonTooltipMessage: 'Clear date filter',
-                      onDeleted: () => _filterByDay(null),
+              if (historyReady && allGroups.isNotEmpty)
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(sidePad, 12, sidePad, 0),
+                  sliver: SliverToBoxAdapter(
+                    child: HistoryDateStrip(
+                      today: historyProvider.today,
+                      selected: selectedDay,
+                      groups: allGroups,
+                      onFilter: _filterByDay,
                     ),
                   ),
                 ),
-              ),
-            if (historyProvider.isLoading)
-              const SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(
-                  child: CircularProgressIndicator(
-                    strokeWidth: 3,
-                    semanticsLabel: 'Loading history',
+              if (selectedDay != null)
+                SliverToBoxAdapter(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Padding(
+                      padding: EdgeInsetsDirectional.only(start: sidePad + 8),
+                      child: Tooltip(
+                        message: 'Clear date filter',
+                        child: TextButton.icon(
+                          onPressed: () => _filterByDay(null),
+                          icon: const Icon(AppIcons.chevronLeft, size: 17),
+                          label: const Text('All dates'),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              )
-            else if (historyProvider.error != null)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: _EmptyState(
-                  icon: AppIcons.alertCircle,
-                  title: 'Something went wrong',
-                  subtitle: 'Could not load your history. Check your connection and try again.',
-                  isError: true,
-                  onRefresh: _onRefresh,
-                ),
-              )
-            else if (groups.isEmpty)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: _EmptyState(
-                  icon: AppIcons.history,
-                  title: selectedDay == null
-                      ? 'No history yet'
-                      : 'No records on this date',
-                  subtitle: selectedDay == null
-                      ? 'Your attendance activity will show up here.'
-                      : 'Clear the date filter to see all history.',
-                  onRefresh: _onRefresh,
-                ),
-              )
-            else
-              const SliverToBoxAdapter(child: SizedBox(height: 8)),
-          ],
+              if (historyProvider.isLoading)
+                const SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
+                    child: CircularProgressIndicator(
+                      strokeWidth: 3,
+                      semanticsLabel: 'Loading history',
+                    ),
+                  ),
+                )
+              else if (historyProvider.error != null)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _EmptyState(
+                    icon: AppIcons.alertCircle,
+                    title: 'Something went wrong',
+                    subtitle: 'Could not load your history. Check your connection and try again.',
+                    isError: true,
+                    onRefresh: _onRefresh,
+                  ),
+                )
+              else if (groups.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _EmptyState(
+                    icon: AppIcons.history,
+                    title: selectedDay == null
+                        ? 'No history yet'
+                        : 'No records on this date',
+                    subtitle: selectedDay == null
+                        ? 'Your attendance activity will show up here.'
+                        : 'Clear the date filter to see all history.',
+                    onRefresh: _onRefresh,
+                  ),
+                )
+              else
+                const SliverToBoxAdapter(child: SizedBox(height: 8)),
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildSliverAppBar({
+    required DateTime month,
     required bool syncing,
-    required VoidCallback? openReplay,
+    required VoidCallback? openStatistics,
     required VoidCallback? openCalendar,
   }) {
     return SliverAppBar(
       pinned: true,
+      backgroundColor: context.colors.surfaceContainerLow,
       automaticallyImplyLeading: false,
       surfaceTintColor: Colors.transparent,
       scrolledUnderElevation: 0,
       elevation: 0,
-      centerTitle: true,
-      title: Text(
-        'History',
-        style: ProfileUi.body(context, weight: FontWeight.w600),
+      centerTitle: false,
+      titleSpacing: ProfileUi.gutter,
+      title: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          'History',
+          style: ProfileUi.body(
+            context,
+            weight: FontWeight.w600,
+          ).copyWith(fontSize: 30),
+        ),
       ),
       actions: [
-        ToolbarActions(
-          children: [
-            if (syncing)
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: SizedBox.square(
-                  dimension: AppLayout.compactIconSize,
-                  child: CircularProgressIndicator(
-                    semanticsLabel: 'Syncing history',
-                    strokeWidth: 2,
-                    value: MediaQuery.disableAnimationsOf(context) ? 1 : null,
-                  ),
-                ),
+        if (syncing)
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: SizedBox.square(
+              dimension: AppLayout.compactIconSize,
+              child: CircularProgressIndicator(
+                semanticsLabel: 'Syncing history',
+                strokeWidth: 2,
+                value: MediaQuery.disableAnimationsOf(context) ? 1 : null,
               ),
-            if (openCalendar != null)
-              IconButton(
-                tooltip: 'Filter by date',
+            ),
+          ),
+        if (openCalendar != null)
+          if (MediaQuery.textScalerOf(context).scale(14) > 18 ||
+              MediaQuery.sizeOf(context).width < 360)
+            IconButton.filledTonal(
+              tooltip: 'Filter by date',
+              onPressed: openCalendar,
+              icon: const Icon(AppIcons.calendar),
+            )
+          else
+            Tooltip(
+              message: 'Filter by date',
+              child: FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: context.colors.surface,
+                  foregroundColor: context.colors.onSurface,
+                  shape: const StadiumBorder(),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  minimumSize: const Size(48, 44),
+                ),
                 onPressed: openCalendar,
-                icon: const Icon(
-                  AppIcons.calendar,
-                  size: AppLayout.compactIconSize,
-                ),
+                icon: const Icon(AppIcons.calendar, size: 17),
+                label: Text(DateFormat.yMMM().format(month)),
               ),
-            if (openReplay != null)
-              IconButton(
-                tooltip: 'Check-in replay',
-                onPressed: openReplay,
-                icon: const Icon(
-                  AppIcons.history,
-                  size: AppLayout.compactIconSize,
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(width: 8),
+            ),
+        if (openStatistics != null)
+          IconButton.filled(
+            tooltip: 'Statistics',
+            style: IconButton.styleFrom(
+              backgroundColor: context.colors.onSurface,
+              foregroundColor: context.colors.surface,
+              minimumSize: const Size.square(44),
+            ),
+            onPressed: openStatistics,
+            icon: Icon(
+              AppIcons.statistics,
+              color: context.colors.surface,
+              size: AppLayout.compactIconSize,
+            ),
+          ),
+        const SizedBox(width: 12),
       ],
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(1),
@@ -521,38 +572,61 @@ class _MonthRing extends StatelessWidget {
               ? Duration.zero
               : const Duration(milliseconds: 700),
           curve: Curves.easeOutCubic,
-          builder: (_, value, _) => CustomPaint(
-            painter: _RingPainter(
-              progress: value,
-              color: context.colors.primary,
-              trackColor: context.colors.onSurface.withValues(alpha: 0.08),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      isLoading ? '—' : '${(value * 100).round()}%',
-                      style: AppTypography.style(
-                        fontSize: 18,
-                        height: 1.2,
-                        fontWeight: FontWeight.w600,
-                        color: context.colors.onSurface,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+          builder: (_, value, _) => Stack(
+            fit: StackFit.expand,
+            children: [
+              PieChart(
+                PieChartData(
+                  pieTouchData: PieTouchData(enabled: false),
+                  centerSpaceRadius: dimension / 2 - 7,
+                  startDegreeOffset: -90,
+                  sectionsSpace: 0,
+                  sections: [
+                    if (value > 0)
+                      PieChartSectionData(
+                        value: value,
+                        radius: 7,
+                        showTitle: false,
+                        color: context.colors.tertiary,
                       ),
-                    ),
-                    Text(
-                      'This month',
-                      style: ProfileUi.caption(context)
-                          .copyWith(fontSize: 10.5),
-                    ),
+                    if (value < 1)
+                      PieChartSectionData(
+                        value: 1 - value,
+                        radius: 7,
+                        showTitle: false,
+                        color: context.colors.onSurface.withValues(alpha: .12),
+                      ),
                   ],
                 ),
+                duration: Duration.zero,
               ),
-            ),
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        isLoading ? '—' : '${(value * 100).round()}%',
+                        style: AppTypography.style(
+                          fontSize: 18,
+                          height: 1.2,
+                          fontWeight: FontWeight.w600,
+                          color: context.colors.onSurface,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      Text(
+                        'This month',
+                        style: ProfileUi.caption(context)
+                            .copyWith(fontSize: 10.5),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -642,57 +716,5 @@ class _EmptyState extends StatelessWidget {
         ],
       ),
     );
-  }
-}
-
-// --- Custom painter ---
-
-class _RingPainter extends CustomPainter {
-  final double progress;
-  final Color color;
-  final Color trackColor;
-
-  _RingPainter({
-    required this.progress,
-    required this.color,
-    required this.trackColor,
-  });
-
-  static const double _stroke = 7;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2 - _stroke / 2;
-
-    // Background track
-    final trackPaint = Paint()
-      ..color = trackColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = _stroke;
-    canvas.drawCircle(center, radius, trackPaint);
-
-    // Progress arc (skipped at 0 so a round cap doesn't draw a stray dot)
-    if (progress <= 0) return;
-    final progressPaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = _stroke;
-
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      -math.pi / 2, // start from the top
-      2 * math.pi * progress,
-      false,
-      progressPaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _RingPainter oldDelegate) {
-    return oldDelegate.progress != progress ||
-        oldDelegate.color != color ||
-        oldDelegate.trackColor != trackColor;
   }
 }

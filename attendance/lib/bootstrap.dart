@@ -50,8 +50,8 @@ abstract final class AttendanceBootstrap {
       runApp(
         MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: AppTheme.theme,
-          darkTheme: AppTheme.darkTheme,
+          theme: AppTheme.forPalette(AppPalette.buzz, Brightness.light),
+          darkTheme: AppTheme.forPalette(AppPalette.buzz, Brightness.dark),
           home: const LaunchFailureScreen(),
         ),
       );

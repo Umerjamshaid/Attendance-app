@@ -48,6 +48,7 @@ class _Server {
   final calls = <http.Request>[];
   bool rejectPassword = false;
   bool rejectCode = false;
+  bool failLogout = false;
   String sessionId = _sessionId;
   bool rejectLogo = false;
   bool activityAvailable = true;
@@ -300,7 +301,10 @@ class _Server {
             },
       ]);
     }
-    if (path.endsWith('/logout')) return http.Response('', 204);
+    if (path.endsWith('/logout')) {
+      if (failLogout) return json({'message': 'Test revocation failure'}, 500);
+      return http.Response('', 204);
+    }
     throw StateError('Unexpected test request: $request');
   }
 }
@@ -1178,4 +1182,19 @@ void main() {
       expect((await next.history()).single.id, 'record-$_b');
     },
   );
+  test('signOut ignores revocation failure after local session clears', () async {
+    final server = _Server()..failLogout = true;
+    final client = SupabaseClient(
+      'https://office-backend.example.invalid',
+      'test-publishable-key',
+      httpClient: MockClient(server.handle),
+      authOptions: const AuthClientOptions(autoRefreshToken: false),
+    );
+    addTearDown(client.dispose);
+    final root = SupabaseCompanyBackend(client);
+    await root.signIn('test@example.invalid', 'test-password');
+    expect(client.auth.currentSession, isNotNull);
+    await root.signOut();
+    expect(client.auth.currentSession, isNull);
+  });
 }

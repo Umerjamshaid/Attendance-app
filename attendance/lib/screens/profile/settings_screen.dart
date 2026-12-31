@@ -9,7 +9,6 @@ import 'package:flutter/material.dart';
 
 import '../../services/network_status.dart';
 
-import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/employees_model.dart';
@@ -40,43 +39,11 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  late var _permissions = _readPermissions();
-  late final AppLifecycleListener _lifecycle;
   bool _signingOut = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _lifecycle = AppLifecycleListener(onResume: _refreshPermissions);
-  }
-
-  @override
-  void dispose() {
-    _lifecycle.dispose();
-    super.dispose();
-  }
-
-  Future<List<PermissionStatus>> _readPermissions() => Future.wait([
-    Permission.locationWhenInUse.status,
-    Permission.camera.status,
-  ]);
-
-  void _refreshPermissions() => setState(() {
-    _permissions = _readPermissions();
-  });
 
   void _feedback(String message) {
     if (!mounted) return;
     AppToast.of(context).showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  Future<void> _openPermissions() async {
-    try {
-      if (await openAppSettings()) return;
-    } catch (_) {
-      // The platform may not provide an app settings destination.
-    }
-    _feedback('Could not open device settings.');
   }
 
   Future<void> _editProfile(Employee user) async {
@@ -125,24 +92,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       showDragHandle: true,
       builder: (_) => const SetAttendanceWindowSheet(),
     );
-  }
-
-  String _permissionLabel(
-    AsyncSnapshot<List<PermissionStatus>> snapshot,
-    int index,
-  ) {
-    if (snapshot.connectionState != ConnectionState.done) {
-      return 'Checking access...';
-    }
-    if (!snapshot.hasData) return 'Status unavailable';
-    return switch (snapshot.data![index]) {
-      PermissionStatus.granted => 'Allowed',
-      PermissionStatus.limited => 'Limited access',
-      PermissionStatus.restricted => 'Restricted',
-      PermissionStatus.provisional => 'Provisionally allowed',
-      PermissionStatus.denied ||
-      PermissionStatus.permanentlyDenied => 'Not allowed',
-    };
   }
 
   @override
@@ -210,26 +159,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ],
           ),
-          if (auth.isPublicBuild)
-            SettingsSection(
-              title: 'Account & security',
-              rows: [
-                SettingsRow(
-                  'Sign-in & recovery',
-                  detail: auth.isPreview
-                      ? 'Unavailable in preview'
-                      : user.email,
-                  onTap: auth.isPreview || offline
-                      ? null
-                      : () => Navigator.of(context).push(
-                          ProfileRoute(
-                            builder: (_) => const AccountSecurityScreen(),
-                          ),
-                        ),
-                ),
-              ],
-            ),
         ],
+        SettingsSection(
+          title: 'Account & security',
+          rows: [
+            if (auth.isPublicBuild && user != null)
+              SettingsRow(
+                'Sign-in & recovery',
+                detail: auth.isPreview ? 'Unavailable in preview' : user.email,
+                onTap: auth.isPreview || offline
+                    ? null
+                    : () => Navigator.of(context).push(
+                        ProfileRoute(
+                          builder: (_) => const AccountSecurityScreen(),
+                        ),
+                      ),
+              ),
+            SettingsRow(
+              'Privacy & security',
+              detail: 'Permissions and check-in data',
+              onTap: () => Navigator.of(
+                context,
+              ).push<void>(ProfileRoute(builder: (_) => const PrivacyScreen())),
+            ),
+          ],
+        ),
         if (auth.backend?.officeWork case final work?)
           SettingsSection(
             title: 'Office',
@@ -287,24 +241,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
           ),
-        FutureBuilder(
-          future: _permissions,
-          builder: (context, snapshot) => SettingsSection(
-            title: 'Permissions',
-            rows: [
-              SettingsRow(
-                'Location',
-                detail: _permissionLabel(snapshot, 0),
-                onTap: _openPermissions,
-              ),
-              SettingsRow(
-                'Camera',
-                detail: _permissionLabel(snapshot, 1),
-                onTap: _openPermissions,
-              ),
-            ],
-          ),
-        ),
         const SupportSection(),
         SettingsSection(
           title: 'About',
@@ -316,12 +252,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onTap: () => Navigator.of(context).push<void>(
                 ProfileRoute(builder: (_) => const WhatsNewScreen()),
               ),
-            ),
-            SettingsRow(
-              'Privacy & security',
-              onTap: () => Navigator.of(
-                context,
-              ).push<void>(ProfileRoute(builder: (_) => const PrivacyScreen())),
             ),
           ],
         ),

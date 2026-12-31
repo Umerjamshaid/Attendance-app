@@ -1,0 +1,6 @@
+name: afterglow
+main: main
+artboard:
+  width: 432
+  height: 920
+  background: "#040405"

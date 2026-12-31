@@ -60,6 +60,8 @@ class AttendanceScoreGauge extends StatelessWidget {
                     : (_) => '\u2014',
                 style: portal.ScoreGaugeStyle(
                   trackThickness: 24,
+                  // Portal 0.38 paints white ticks even on a white track.
+                  showTicks: false,
                   indicatorSize: 0,
                   trackGradientColors: [
                     available ? colors.primary : colors.outlineVariant,
@@ -149,6 +151,7 @@ class _GaugeBodyState extends State<_GaugeBody> {
             valueFormatter: widget.formatter,
             style: widget.style,
           ),
+          IgnorePointer(child: CustomPaint(painter: _DialTicks(widget.style))),
           if (widget.markerColor case final color?)
             IgnorePointer(
               child: LayoutBuilder(
@@ -229,6 +232,53 @@ class _GaugeBodyState extends State<_GaugeBody> {
       ],
     );
   }
+}
+
+class _DialTicks extends CustomPainter {
+  const _DialTicks(this.style);
+  final portal.ScoreGaugeStyle style;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final outer = size.shortestSide / 2;
+    final scale = outer / 120;
+    final radius =
+        outer -
+        scale *
+            math.max(
+              style.tickLength + style.tickGap,
+              style.trackThickness / 2,
+            );
+    final lightTrack =
+        style.trackGradientColors.first.computeLuminance() > .179;
+    final paint = Paint()
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = style.tickThickness * scale
+      ..color = (lightTrack ? Colors.black : Colors.white).withValues(
+        alpha: .76,
+      );
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2 + outer * .18);
+    canvas.rotate(style.startAngleDegrees * math.pi / 180);
+    final step =
+        style.sweepAngleDegrees * math.pi / 180 / (style.tickCount - 1);
+    for (var i = 0; i < style.tickCount; i++) {
+      final length = i.isEven
+          ? style.longTickLengthScale
+          : style.shortTickLengthScale;
+      final half = length * style.trackThickness * scale / 2;
+      canvas.drawLine(
+        Offset(radius - half, 0),
+        Offset(radius + half, 0),
+        paint,
+      );
+      canvas.rotate(step);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_DialTicks oldDelegate) => oldDelegate.style != style;
 }
 
 class _GaugeTipPainter extends CustomPainter {

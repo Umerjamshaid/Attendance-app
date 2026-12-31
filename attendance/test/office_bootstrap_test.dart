@@ -95,7 +95,9 @@ void main() {
       expect(find.byType(BottomSheet), findsNothing);
       tester.platformDispatcher.accessibilityFeaturesTestValue =
           const FakeAccessibilityFeatures(disableAnimations: true);
-      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
       await launch('1.1.4', '8044');
       expect(sheetText('Version 1.1.4 (Build 8044)'), findsOneWidget);
       final sheet = tester.widget<BottomSheet>(find.byType(BottomSheet));
@@ -127,6 +129,16 @@ void main() {
       expect(sheetText('Version 1.1.8 (Build 8048)'), findsOneWidget);
       expect(prefs.getString('last_seen_release'), '1.1.8');
       await launch('1.1.8', '8048');
+      expect(find.byType(BottomSheet), findsNothing);
+      await launch('1.1.9', '8049');
+      expect(sheetText('Version 1.1.9 (Build 8049)'), findsOneWidget);
+      expect(prefs.getString('last_seen_release'), '1.1.9');
+      await launch('1.1.9', '8049');
+      expect(find.byType(BottomSheet), findsNothing);
+      await launch('1.1.10', '8050');
+      expect(sheetText('Version 1.1.10 (Build 8050)'), findsOneWidget);
+      expect(prefs.getString('last_seen_release'), '1.1.10');
+      await launch('1.1.10', '8050');
       expect(find.byType(BottomSheet), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());

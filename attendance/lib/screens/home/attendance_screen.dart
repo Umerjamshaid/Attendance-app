@@ -1,4 +1,5 @@
 import 'package:attendance/widgets/app_toast.dart';
+import 'package:attendance/widgets/home/today_clocks.dart';
 import 'package:attendance/config/ui_tokens.dart';
 import 'package:attendance/config/app_icons.dart';
 
@@ -48,6 +49,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
   // Scroll-driven app bar divider. Only the divider rebuilds.
   final ScrollController _scroll = ScrollController();
   final ValueNotifier<bool> _scrolled = ValueNotifier(false);
+  Timer? _officeMidnightTimer;
 
   @override
   void initState() {
@@ -61,6 +63,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       if (!mounted) return;
       context.read<AttendanceProvider>().initialize();
       context.read<AttendanceHistoryProvider>().loadHistory(widget.employee.id);
+      _scheduleOfficeMidnightRefresh();
     });
 
     _successController = AnimationController(
@@ -306,6 +309,39 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     }
   }
 
+  Duration _officeMidnightDelay(DateTime now) {
+    final elapsed =
+        now.hour * Duration.microsecondsPerHour +
+        now.minute * Duration.microsecondsPerMinute +
+        now.second * Duration.microsecondsPerSecond +
+        now.millisecond * Duration.microsecondsPerMillisecond +
+        now.microsecond;
+    final remaining = Duration(days: 1).inMicroseconds - elapsed;
+    return Duration(microseconds: remaining > 0 ? remaining : 1);
+  }
+
+  void _scheduleOfficeMidnightRefresh() {
+    _officeMidnightTimer?.cancel();
+    if (!mounted) return;
+    final history = context.read<AttendanceHistoryProvider>();
+    final now = context.read<AttendanceProvider>().backend?.companyNow ??
+        DateTime.now();
+    final officeDay = history.today;
+    _officeMidnightTimer = Timer(_officeMidnightDelay(now), () {
+      if (!mounted) return;
+      final history = context.read<AttendanceHistoryProvider>();
+      final dayChanged = history.today != officeDay;
+      setState(() {
+        if (dayChanged) {
+          _isCheckedIn = false;
+          _checkInTime = '';
+        }
+      });
+      unawaited(history.loadHistory(widget.employee.id, force: true));
+      _scheduleOfficeMidnightRefresh();
+    });
+  }
+
   @override
   void didUpdateWidget(covariant AttendanceScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -325,6 +361,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
 
   @override
   void dispose() {
+    _officeMidnightTimer?.cancel();
     _successController.dispose();
     _scroll
       ..removeListener(_onScroll)
@@ -417,6 +454,11 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                         ),
                       ),
                       const SizedBox(height: 8),
+                      TodayClocks(
+                        records: historyProvider.records,
+                        today: historyProvider.today,
+                        unavailable: historyLoading || historyProvider.error != null,
+                      ),
                       CheckInStatusCard(
                         isCheckedIn: isCheckedIn,
                         checkInTime: attendanceProvider.checkInTime.isNotEmpty

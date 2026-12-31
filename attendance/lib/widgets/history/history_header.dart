@@ -50,7 +50,7 @@ class HistoryHeader extends StatelessWidget {
                   _StatBadge(
                     label: 'Days present',
                     count: present,
-                    color: context.attendancePresent,
+                    color: context.colors.tertiary,
                   ),
                   const SizedBox(width: 12),
                   _StatBadge(
@@ -125,10 +125,7 @@ class _StatBadge extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      label,
-                      style: ProfileUi.caption(context),
-                    ),
+                    Text(label, style: ProfileUi.caption(context)),
                   ],
                 ),
               ),

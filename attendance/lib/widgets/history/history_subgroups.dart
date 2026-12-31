@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import '../../config/app_theme.dart';
 import '../../models/attendance_record_model.dart';
 import '../user-profile/profile_section_card.dart';
-import 'state_chip.dart';
 
 /// One History viewport, with office-scoped records under pinned date headers.
 class HistorySubgroups extends StatefulWidget {
@@ -198,46 +197,24 @@ class _HistorySubgroupsState extends State<HistorySubgroups> {
                               absent: group.records
                                   .where((r) => !r.isPresent)
                                   .length,
-                              presentColor: context.attendancePresent,
+                              presentColor: context.colors.onSurfaceVariant,
                               absentColor: context.attendanceAbsent,
                               empty: group.records.isEmpty,
                               motion: _motions[group.date]!,
                               height: _headerHeight,
                               textStyle: style,
-                              surface: theme.colorScheme.surfaceContainerLow,
+                              surface: theme.scaffoldBackgroundColor,
                               backdrop: theme.scaffoldBackgroundColor,
                             ),
                           ),
                           SliverList.builder(
                             itemCount: group.records.length,
                             itemBuilder: (context, index) {
-                              final last = index == group.records.length - 1;
                               final record = group.records[index];
-                              Widget row = Material(
+                              Widget row = Padding(
                                 key: ValueKey('history-record:${record.id}'),
-                                color: theme.colorScheme.surfaceContainerLow,
-                                borderRadius: BorderRadius.vertical(
-                                  bottom: last
-                                      ? const Radius.circular(
-                                          ProfileUi.cardRadius,
-                                        )
-                                      : Radius.zero,
-                                ),
-                                clipBehavior: Clip.antiAlias,
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (index > 0)
-                                      Divider(
-                                        height: 1,
-                                        thickness: 1,
-                                        indent: ProfileUi.rowInset + 36 + 12,
-                                        endIndent: ProfileUi.rowInset,
-                                        color: theme.colorScheme.outlineVariant,
-                                      ),
-                                    widget.itemBuilder(context, record),
-                                  ],
-                                ),
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: widget.itemBuilder(context, record),
                               );
                               final id = 'history-record:${record.id}';
                               if (!_reduceMotion && _revealed.add(id)) {
@@ -250,7 +227,7 @@ class _HistorySubgroupsState extends State<HistorySubgroups> {
                               } else {
                                 _revealed.add(id);
                               }
-                              if (last) {
+                              if (index == group.records.length - 1) {
                                 row = KeyedSubtree(
                                   key: _motions[group.date]!.bottomKey,
                                   child: row,
@@ -401,10 +378,7 @@ class _DateHeader extends SliverPersistentHeaderDelegate {
         key: motion.headerKey,
         color: surface,
         alignment: AlignmentDirectional.centerStart,
-        padding: const EdgeInsets.symmetric(
-          horizontal: ProfileUi.rowInset,
-          vertical: 12,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 12),
         child: Semantics(
           header: true,
           container: true,
@@ -437,12 +411,8 @@ class _DateHeader extends SliverPersistentHeaderDelegate {
     return parts.join(', ');
   }
 
-  Widget _count(int n, Color color) => StatChip(
-    label: '$n',
-    color: color,
-    dense: true,
-    semanticLabel: '$n attendance records',
-  );
+  Widget _count(int n, Color color) =>
+      Text('$n', style: textStyle.copyWith(color: color));
 
   @override
   bool shouldRebuild(_DateHeader oldDelegate) =>

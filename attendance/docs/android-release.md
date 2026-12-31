@@ -1,9 +1,9 @@
 # Android Release Notes
 
-## Version 1.1.8
+## Version 1.1.10
 
 The app version comes from `attendance/pubspec.yaml`. The release is
-`1.1.8+8048`; Android build numbers must increase above every build being
+`1.1.10+8050`; Android build numbers must increase above every build being
 updated. Build the universal tester APK with:
 
 ```powershell
@@ -13,6 +13,11 @@ flutter build apk --release --target-platform=android-arm64,android-x64
 
 This produces one APK for ARM64 and x86_64 Android devices. Do not use
 `--split-per-abi` when handing out this universal file.
+
+For the ARM64-only tester build, supply the company URL and publishable key
+through a private local defines file. The installed Flutter Gradle plugin adds
+2000 to the ARM64 split code, so use `--split-per-abi --target-platform=android-arm64
+--build-number=6050` for this release. Verify versionCode 8050 in the APK.
 
 ## What's New
 

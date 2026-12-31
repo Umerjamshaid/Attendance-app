@@ -131,7 +131,7 @@ class AppTheme {
     final surface = dark ? Colors.black : Colors.white;
     final group = pair(0xfff0f0f0, 0xff282828);
     final subtle = pair(0xff646464, 0xffc7c7c7);
-    final edge = pair(0xffe8e8e8, 0xff1a1a1a);
+    final edge = pair(0xffdedede, 0xff484848);
     return ColorScheme.fromSeed(
       seedColor: AppPalette.buzz.seed!,
       brightness: brightness,

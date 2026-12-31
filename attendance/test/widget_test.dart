@@ -62,16 +62,10 @@ void main() {
     final background = find
         .descendant(of: scaffold, matching: find.byType(Material))
         .first;
-    expect(
-      tester.widget<Material>(background).color,
-      AppTheme.darkTheme.scaffoldBackgroundColor,
-    );
+    expect(tester.widget<Material>(background).color, Colors.black);
     await tester.element(login).read<ThemeProvider>().select(ThemeMode.light);
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<Material>(background).color,
-      AppTheme.darkTheme.scaffoldBackgroundColor,
-    );
+    expect(tester.widget<Material>(background).color, Colors.black);
     expect(tester.takeException(), isNull);
   });
 

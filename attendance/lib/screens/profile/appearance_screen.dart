@@ -191,16 +191,11 @@ class _PalettePreviewState extends State<_PalettePreview> {
                           colors.primary,
                           colors.onPrimary,
                         ),
-                        Theme(
-                          data: preview,
-                          child: Builder(
-                            builder: (context) => _PreviewLabel(
-                              'Present',
-                              AppIcons.circleCheck,
-                              colors.surfaceContainerHighest,
-                              context.attendancePresent,
-                            ),
-                          ),
+                        _PreviewLabel(
+                          'Checked in',
+                          AppIcons.circleCheck,
+                          colors.surfaceContainerHighest,
+                          colors.onSurface,
                         ),
                         _PreviewLabel(
                           'Day streak',

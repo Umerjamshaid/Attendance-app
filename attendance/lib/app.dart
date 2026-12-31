@@ -66,25 +66,36 @@ class _NetworkNotice extends StatefulWidget {
 
 class _NetworkNoticeState extends State<_NetworkNotice> {
   bool _offline = false;
+  int? _lastRecovery;
 
   @override
   Widget build(BuildContext context) {
     final offline = context.select(
       (NetworkStatus? status) => status?.offline ?? false,
     );
-    if (offline != _offline) {
+    final recovery = context.select(
+      (NetworkStatus? status) => status?.recoveries ?? 0,
+    );
+    final recovered =
+        _lastRecovery != null && _lastRecovery != recovery;
+    final offlineChanged = offline != _offline;
+    _lastRecovery = recovery;
+    if (offlineChanged || recovered) {
+      final wasOffline = _offline;
       _offline = offline;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || offline != _offline) return;
         final auth = context.read<AuthProvider>();
         if (offline) {
+          if (!offlineChanged) return;
           // The signed-in shell has a persistent retry control in this space.
           if (auth.isAuthenticated && !auth.needsPasswordSetup) return;
           AppToast.of(context).showSnackBar(
             const SnackBar(content: Text(NetworkStatus.offlineMessage)),
           );
         } else {
-          if (!auth.isPreview &&
+          if ((wasOffline || recovered) &&
+              !auth.isPreview &&
               !auth.isAuthenticated &&
               auth.status != AuthStatus.authenticating) {
             unawaited(auth.refreshSession());
